@@ -1,0 +1,1932 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P90X · Seguimiento</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#141925; --line:#1f2532; --line2:#2a3243;
+    --text:#e6e9ef; --muted:#8b93a7; --accent:#4ade80; --done:#1e6b45;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);flex:0 0 auto}
+  h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.02em}
+  .meta{color:var(--muted);font-size:12px}
+  header .spacer{flex:1}
+  button.reset{background:transparent;color:var(--muted);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+  button.reset:hover{color:#fca5a5;border-color:#7f1d1d}
+
+  .scroller{flex:1 1 auto;overflow:auto;overscroll-behavior:contain}
+  table{border-collapse:separate;border-spacing:0;font-size:12px}
+  th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;text-align:center;background:var(--bg)}
+  thead th{position:sticky;background:var(--panel);color:var(--muted);font-weight:500;z-index:3}
+  thead tr.months th{top:0;height:22px;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  thead tr.days th{top:22px;height:36px}
+  thead th.corner{left:0;z-index:6;text-align:left;padding:0 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-right:1px solid var(--line2)}
+  thead th.today{color:#fde047}
+
+  .dnum{display:block;font-size:12px;line-height:1.1}
+  .dow{display:block;font-size:9px;letter-spacing:.04em;opacity:.6}
+
+  tbody th{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;padding:0 12px;min-width:190px;max-width:190px;cursor:default}
+  .who{display:flex;align-items:center;gap:9px}
+  .ava{width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid var(--line2);background:#1b2230;flex:0 0 auto;cursor:zoom-in}
+  /* Vista ampliada del avatar al pasar el cursor por encima */
+  #avaPreview{position:fixed;z-index:200;width:132px;height:132px;border-radius:12px;border:1px solid var(--line2);box-shadow:0 12px 34px rgba(0,0,0,.6);object-fit:cover;background:#1b2230;pointer-events:none;display:none}
+  #avaPreview.show{display:block}
+  .name{flex:1 1 auto;font-weight:600;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .count{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;flex:0 0 auto}
+
+  /* Colores suaves por tipo de día (--tc = triplete rgb) */
+  .t-cb{--tc:99,102,241}
+  .t-plyo{--tc:249,115,22}
+  .t-sa{--tc:168,85,247}
+  .t-cst{--tc:217,70,239}
+  .t-bb{--tc:59,130,246}
+  .t-yoga{--tc:45,212,191}
+  .t-lb{--tc:236,72,153}
+  .t-kenpo{--tc:239,68,68}
+  .t-x{--tc:56,189,248}
+  .t-core{--tc:234,179,8}
+  .t-rest{--tc:148,163,184}
+  .t-aerobic{--tc:163,230,53}
+
+  td.cell{width:34px;min-width:34px;height:48px;cursor:pointer}
+  thead tr.days th[class*="t-"]{background:rgba(var(--tc),.34);color:#f1f5f9}
+  thead tr.days th[class*="t-"].today{background:rgba(250,204,21,.5);box-shadow:inset 0 0 0 1px #fde047}
+  td.cell[class*="t-"]{background:rgba(var(--tc),.13)}
+  td.cell[class*="t-"]:hover{background:rgba(var(--tc),.28)}
+  td.cell.today{box-shadow:inset 0 0 0 2px #facc15;background-image:linear-gradient(rgba(250,204,21,.20),rgba(250,204,21,.20))}
+  td.cell.done{background:var(--done);color:#d1fae5}
+  td.cell.done::after{content:"✓";font-size:15px;font-weight:700}
+  td.cell.done.today{box-shadow:inset 0 0 0 2px #fde047}
+
+  #popover{position:fixed;z-index:100;width:430px;max-width:calc(100vw - 16px);max-height:min(82vh,660px);background:#171d29;border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.55);display:none;flex-direction:column;overflow:hidden}
+  #popover.show{display:flex}
+  .pop-head{padding:12px 14px 10px;flex:0 0 auto}
+  .pop-top{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+  .pop-day{font-size:12px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+  .pop-date{font-size:11px;color:var(--muted)}
+  .pop-close{margin-left:auto;background:none;border:0;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
+  .pop-close:hover{color:var(--text)}
+  .pop-title{font-size:15px;font-weight:600;margin:0 0 2px}
+  .pop-ab{font-size:12px;color:#fbbf24;margin-bottom:4px}
+  .pop-desc{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+  .pop-video{display:block;margin:10px 14px;padding:9px 12px;background:#121824;border:1px solid var(--line2);border-radius:6px;font-size:12px;color:#7dd3fc;text-decoration:none;text-align:center}
+  .pop-video:hover{border-color:#7dd3fc;text-decoration:underline}
+  .pop-video[hidden]{display:none}
+  .pop-who{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .pop-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .ex-head,.ex{display:grid;grid-template-columns:20px 1fr 50px 50px 16px;gap:6px;align-items:center;padding:0 14px}
+  .ex-head{position:sticky;top:0;z-index:1;height:24px;background:#1b2230;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+  .ex-head span:nth-child(3),.ex-head span:nth-child(4){text-align:center}
+  .ex{height:30px;font-size:12px}
+  .ex:nth-of-type(even){background:#141a25}
+  .ex-n{color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums;text-align:right}
+  .ex-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ex input{width:100%;height:22px;background:#0f141d;border:1px solid var(--line2);border-radius:4px;color:var(--text);font:inherit;font-size:11px;padding:0 2px;text-align:center;font-variant-numeric:tabular-nums}
+  .ex input::placeholder{color:#5f6a80;font-size:10px}
+  .ex input:focus{outline:none;border-color:#3b7f5f;background:#101722}
+  .ex-title{display:block;padding:8px 14px 4px;background:#141a25;border-top:1px solid var(--line);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}
+  .ex-toggle{display:flex;align-items:center;justify-content:center;width:16px;height:22px;padding:0;background:none;border:0;color:var(--muted);font-size:11px;line-height:1;cursor:pointer;transition:transform .15s,color .15s}
+  .ex-toggle:hover{color:var(--text)}
+  .ex-toggle.open{transform:rotate(90deg);color:var(--accent)}
+  .demo{padding:10px 14px 12px;background:#121824;border-bottom:1px solid var(--line)}
+  .demo-views{display:flex;gap:8px;margin-bottom:8px}
+  .demo-view{flex:1 1 0;min-width:0}
+  .demo-view svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;background:#0f141d;border:1px solid var(--line);border-radius:6px}
+  .demo-cap{display:block;margin-top:3px;text-align:center;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .demo-cue{margin:0 0 4px;font-size:12px;color:var(--muted);line-height:1.45}
+  .demo-frontcue{margin:0 0 6px;font-size:11px;color:#fbbf24;line-height:1.4}
+  .demo-controls{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;color:var(--muted)}
+  .demo-controls button,.demo-controls select{background:#1b2230;color:var(--text);border:1px solid var(--line2);border-radius:4px;padding:4px 8px;font:inherit;cursor:pointer}
+  .demo-controls button:focus-visible,.demo-controls select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .demo-note{font-size:10px;color:var(--muted);margin:6px 0}
+  .demo-link{font-size:11px;color:#7dd3fc;text-decoration:none}
+  .demo-link:hover{text-decoration:underline}
+  .pop-foot{flex:0 0 auto;padding:10px 14px}
+  .pop-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none}
+  .pop-check input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);flex:0 0 auto}
+  .lg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .chip{width:10px;height:10px;border-radius:3px;background:rgba(var(--tc),.75);display:inline-block;flex:0 0 auto}
+  .pop-dot{width:9px;height:9px;border-radius:50%;background:rgba(var(--tc),.9);display:inline-block;flex:0 0 auto}
+
+  /* Indicador de sincronización con Supabase */
+  .sync{font-size:11px;color:var(--muted);padding:4px 10px;border:1px solid var(--line2);border-radius:999px;white-space:nowrap}
+  .sync-ok{color:#4ade80}
+  .sync-error{color:#fca5a5}
+  .sync-saving,.sync-loading{color:#fbbf24}
+
+  /* Modal de contraseña (bloquea el acceso) */
+  #authOverlay{position:fixed;inset:0;z-index:300;background:rgba(6,8,12,.9);display:flex;align-items:center;justify-content:center}
+  #authOverlay.hidden{display:none}
+  .auth-box{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:24px;width:300px;max-width:calc(100vw - 32px);box-shadow:0 12px 34px rgba(0,0,0,.6)}
+  .auth-box h2{margin:0 0 6px;font-size:16px}
+  .auth-hint{margin:0 0 12px;color:var(--muted);font-size:12px}
+  .auth-box input{width:100%;height:34px;background:#0f141d;border:1px solid var(--line2);border-radius:6px;color:var(--text);font:inherit;padding:0 10px;margin-bottom:10px}
+  .auth-box input:focus{outline:none;border-color:#3b7f5f}
+  .auth-box button{width:100%;height:34px;background:var(--accent);border:0;border-radius:6px;color:#06210f;font:inherit;font-weight:600;cursor:pointer}
+  .auth-box button:hover{filter:brightness(1.05)}
+  .auth-error{color:#fca5a5;font-size:12px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<div id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <form id="authForm" class="auth-box">
+    <h2 id="authTitle">Acceso</h2>
+    <p class="auth-hint">Introduce la contraseña para entrar</p>
+    <input type="password" id="authInput" autocomplete="current-password" placeholder="Contraseña" required>
+    <p class="auth-error" id="authError" hidden>Contraseña incorrecta</p>
+    <button type="submit">Entrar</button>
+  </form>
+</div>
+
+<header>
+  <h1>P90X · Seguimiento</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <span class="sync" id="sync"></span>
+  <button class="reset" id="reset">Borrar progreso</button>
+</header>
+
+<div class="scroller" id="scroller">
+  <table id="grid"></table>
+</div>
+
+<div class="legend" id="legend"></div>
+
+<div id="popover" role="dialog" aria-live="polite">
+  <div class="pop-head">
+    <div class="pop-top">
+      <span class="pop-dot" id="popDot"></span>
+      <span class="pop-day" id="popDay"></span>
+      <span class="pop-date" id="popDate"></span>
+      <button class="pop-close" id="popClose" aria-label="Cerrar">×</button>
+    </div>
+    <div class="pop-who" id="popWho"></div>
+    <h2 class="pop-title" id="popTitle"></h2>
+    <div class="pop-ab" id="popAb" hidden>+ Ab Ripper X · 15 min de abdominales</div>
+    <p class="pop-desc" id="popDesc"></p>
+  </div>
+  <a class="pop-video" id="popVideo" target="_blank" rel="noopener" hidden></a>
+  <div class="pop-list" id="popList" hidden>
+    <div class="ex-head"><span></span><span>Ejercicio</span><span>Reps</span><span>Peso</span></div>
+    <div id="exRows"></div>
+  </div>
+  <div class="pop-foot">
+    <label class="pop-check"><input type="checkbox" id="popDone"> Lo he hecho</label>
+  </div>
+</div>
+
+<img id="avaPreview" alt="">
+
+<script>
+const STORAGE_KEY = 'p90x-tracker-v1';
+const LOG_KEY = 'p90x-logs-v1';
+const PARTICIPANTS = ['Aquilino', 'Fernando', 'Javier', 'Marina', 'Pauline'];
+
+// Avatares (recortados de caras.png y embebidos como data URI)
+const AVATARS = {
+  Aquilino: 'data:image/jpeg;base64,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',
+  Marina: 'data:image/jpeg;base64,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',
+  Fernando: 'data:image/jpeg;base64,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',
+  Javier: 'data:image/jpeg;base64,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',
+  Pauline: 'data:image/jpeg;base64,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',
+};
+
+const WORKOUTS = {
+  aerobic: { name: 'Aeróbico (preparación)', desc: 'Semana 0 (4–10 de enero): 30–45 min de ejercicio aeróbico suave cada día — caminar ligero, bici estática, elíptica, remo o nadar. Intensidad baja: deberías poder hablar mientras te mueves. Aún sin rutinas P90X: sirve para activar el cuerpo y coger el hábito.' },
+  cb:   { name: 'Chest & Back',             desc: '2 rondas de 12 ejercicios · máx. repeticiones', ab: true },
+  plyo: { name: 'Plyometrics',              desc: 'Saltos y pliometría de alta intensidad. ~60 min.', video: 'https://www.youtube.com/watch?v=oUzX9LcQq5k' },
+  sa:   { name: 'Shoulders & Arms',         desc: '2 rondas de 15 ejercicios', ab: true },
+  yoga: { name: 'Yoga X',                   desc: 'Yoga de 90 min: fuerza, equilibrio y flexibilidad.', video: 'https://www.youtube.com/watch?v=-PXex6zLSX8' },
+  lb:   { name: 'Legs & Back',              desc: '23 ejercicios seguidos', ab: true },
+  kenpo:{ name: 'Kenpo X',                  desc: 'Cardio de artes marciales: golpes, patadas y bloqueos.', video: 'https://www.youtube.com/watch?v=hKeC-d7UX5c' },
+  x:    { name: 'X Stretch',                desc: 'Estiramientos guiados de todo el cuerpo. ~60 min.', video: 'https://www.youtube.com/watch?v=vzbmMT5wghY' },
+  rest: { name: 'Descanso o X Stretch',     desc: 'Día de descanso. Si te apetece moverte, haz X Stretch.' },
+  core: { name: 'Core Synergistics',        desc: '22 ejercicios seguidos' },
+  cst:  { name: 'Chest, Shoulders & Triceps', desc: '24 ejercicios seguidos', ab: true },
+  bb:   { name: 'Back & Biceps',            desc: '24 ejercicios seguidos', ab: true },
+};
+
+// Tipos de registro por ejercicio:
+//   r   = repeticiones      rw = repeticiones + peso
+//   rl  = repeticiones por lado (R/L)   sec = segundos
+// Tercer elemento opcional = pista que se muestra como placeholder de reps.
+// Listas tomadas de los worksheets oficiales de P90X (p90xworksheets.com).
+const EXERCISES = {
+  cb: [
+    ['Standard Push-Ups', 'r'],
+    ['Wide Front Pull-Ups', 'r'],
+    ['Military Push-Ups', 'r'],
+    ['Reverse Grip Chin-Ups', 'r'],
+    ['Wide Fly Push-Ups', 'r'],
+    ['Closed Grip Overhand Pull-Ups', 'r'],
+    ['Decline Push-Ups', 'r'],
+    ['Heavy Pants', 'rw'],
+    ['Diamond Push-Ups', 'r'],
+    ['Lawnmowers', 'rw'],
+    ['Dive-Bomber Push-Ups', 'r'],
+    ['Back Flys', 'rw'],
+  ],
+  sa: [
+    ['Alternating Shoulder Presses', 'rw'],
+    ['In & Out Bicep Curls', 'rw'],
+    ['Two-Arm Triceps Kickbacks', 'rw'],
+    ['Deep Swimmer\u2019s Presses', 'rw'],
+    ['Full Supination Concentration Curls', 'rw'],
+    ['Chair Dips', 'r'],
+    ['Upright Rows', 'rw'],
+    ['Static Arm Curls', 'rw'],
+    ['Flip-Grip Twist Triceps Kickbacks', 'rw'],
+    ['Seated Two-Angle Shoulder Flys', 'rw'],
+    ['Crouching Cohen Curls', 'rw'],
+    ['Lying-Down Triceps Extensions', 'rw'],
+    ['In & Out Straight-Arm Shoulder Flys', 'rw'],
+    ['Congdon Curls', 'rw'],
+    ['Side Tri-Rises', 'rl'],
+  ],
+  lb: [
+    ['Balanced Lunges', 'rl'],
+    ['Calf-Raise Squats', 'rw'],
+    ['Reverse Grip Chin-Ups', 'r'],
+    ['Super Skaters', 'rl'],
+    ['Wall Squats', 'sec'],
+    ['Wide Front Pull-Ups', 'r'],
+    ['Step Back Lunge', 'rw'],
+    ['Alternating Side Lunge', 'rw'],
+    ['Closed Grip Overhead Pull-Ups', 'r'],
+    ['Single-Leg Wall Squat', 'sec'],
+    ['Deadlift Squats', 'rl'],
+    ['Switch Grip Pull-Ups', 'r'],
+    ['Three-Way Lunge', 'rl'],
+    ['Sneaky Lunge', 'r'],
+    ['Reverse Grip Chin-Ups', 'r'],
+    ['Chair Salutations', 'sec'],
+    ['Toe-Roll Iso Lunge', 'rw'],
+    ['Wide Front Pull-Ups', 'r'],
+    ['Groucho Walk', 'sec'],
+    ['Calf Raises', 'rw'],
+    ['Closed Grip Overhand Pull-Ups', 'r'],
+    ['80/20 Siebers-Speed Squats', 'rl'],
+    ['Switch Grip Pull-Ups', 'r'],
+  ],
+  core: [
+    ['Stacked Foot / Staggered Hands Push-Ups', 'r', 'máx'],
+    ['Banana Rolls', 'r', '16'],
+    ['Leaning Crescent Lunges', 'rw'],
+    ['Squat Runs', 'rw'],
+    ['Sphinx Push-Ups', 'r'],
+    ['Bow to Boat', 'r', '4 series'],
+    ['Low Lateral Skaters', 'r'],
+    ['Lunge & Reach', 'rw'],
+    ['Prison Cell Push-Ups', 'r'],
+    ['Side Hip Raise', 'rl'],
+    ['Squat X-Press', 'rw'],
+    ['Plank to Chaturanga Run', 'r'],
+    ['Walking Push-Ups', 'r'],
+    ['Superman Banana', 'r'],
+    ['Lunge Kickback Curl Press', 'rw'],
+    ['Towel Hoppers', 'r'],
+    ['Reach High & Under Push-Ups', 'r'],
+    ['Steam Engine', 'r'],
+    ['Dreya Rolls', 'r'],
+    ['Plank to Chaturanga Iso', 'r'],
+    ['Halfback', 'r'],
+    ['Table Dip Leg Raises', 'r'],
+  ],
+  cst: [
+    ['Slow-Motion 3-in-1 Push-Ups', 'r'],
+    ['In & Out Shoulder Flys', 'rw'],
+    ['Chair Dips', 'r'],
+    ['Plange Push-Ups', 'r'],
+    ['Pike Presses', 'r'],
+    ['Side Tri-Rises', 'rl'],
+    ['Floor Flys', 'r'],
+    ['Scarecrows', 'rw'],
+    ['Overhead Triceps Blasters', 'rw'],
+    ['Two-Twitch Speed Push-Ups', 'r'],
+    ['Y-Presses', 'rw'],
+    ['Lying Triceps Extensions', 'rw'],
+    ['Side-to-Side Push-Ups', 'r'],
+    ['Pour Flys', 'rw'],
+    ['Side-Leaning Triceps Extensions', 'rw'],
+    ['One-Arm Push-Ups', 'r', '12'],
+    ['Weighted Circles', 'rw'],
+    ['Throw the Bomb', 'rw'],
+    ['Clap / Plyo Push-Ups', 'r'],
+    ['Slow-Mo Throws', 'rw'],
+    ['Front-to-Back Triceps Extensions', 'rw'],
+    ['One-Arm Balance Push-Ups', 'r'],
+    ['Fly-Row-Press', 'rw'],
+    ['Dumbbell Cross-Body Blows', 'rw'],
+  ],
+  bb: [
+    ['Wide Front Pull-Ups', 'r'],
+    ['Lawnmowers', 'rw'],
+    ['Twenty-Ones', 'rw'],
+    ['One-Arm Cross-Body Curls', 'rw'],
+    ['Switch Grip Pull-Ups', 'r'],
+    ['Elbows-Out Lawnmowers', 'rw'],
+    ['Standing Bicep Curls', 'rw'],
+    ['One-Arm Concentration Curls', 'rw'],
+    ['Corn Cob Pull-Ups', 'r'],
+    ['Reverse Grip Bent-Over Rows', 'rw'],
+    ['Open Arm Curls', 'rw'],
+    ['Static Arm Curls', 'rw'],
+    ['Towel Pull-Ups', 'r'],
+    ['Congdon Locomotives', 'rw'],
+    ['Crouching Cohen Curls', 'rw'],
+    ['One-Arm Corkscrew Curls', 'rw'],
+    ['Chin-Ups', 'r'],
+    ['Seated Bent-Over Reverse Flys', 'rw'],
+    ['Curl-Up / Hammer Downs', 'rw'],
+    ['Hammer Curls', 'rw'],
+    ['Max-Rep Pull-Ups', 'r'],
+    ['Supermans', 'r'],
+    ['In-Out Hammer Curls', 'rw'],
+    ['Strip-Set Curls', 'rw'],
+  ],
+  ab: [
+    ['In & Out', 'r', '25'],
+    ['Bicycle', 'r', '25+25'],
+    ['Crunchy Frog', 'r', '25'],
+    ['Wide Leg Sit-Ups', 'r', '25'],
+    ['Fifer Scissors', 'r', '25'],
+    ['Hip Rock \u2018N Roll', 'r', '25'],
+    ['Pulse-Ups (Heels to Heaven)', 'r', '25'],
+    ['V-Up Roll-Up', 'r', '25'],
+    ['Oblique V-Ups', 'rl', '25/lado'],
+    ['Leg Climbs', 'rl', '12/pierna'],
+    ['Mason Twist', 'r', '40'],
+  ],
+};
+
+// Animaciones esquemáticas: muñeco articulado en SVG.
+// Vista lateral: pose = [caderaX, caderaY, hombroX, hombroY, manoX, manoY, pieX, pieY, (pie2X, pie2Y)]
+// Vista frontal: pose = [caderaX, caderaY, hombroX, hombroY, manoIX, manoIY, manoDX, manoDY, pieIX, pieIY, pieDX, pieDY]
+// Lienzo 180x130, suelo en y=116.
+const FIG = { torso: 30, neck: 7, head: 6.5, ua: 15, fa: 14, th: 19, sh: 19, ground: 116, shw: 11, hipw: 8 };
+
+function norm2(x, y) { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; }
+
+// IK de dos huesos: devuelve la articulación intermedia.
+function ik2(a, b, l1, l2, sign) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const d0 = Math.hypot(dx, dy);
+  const d = Math.min(Math.max(d0, Math.abs(l1 - l2) + 1e-6), l1 + l2);
+  const ux = d0 ? dx / d0 : 1, uy = d0 ? dy / d0 : 0;
+  const x = (d * d + l1 * l1 - l2 * l2) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  return [a[0] + ux * x - uy * h * sign, a[1] + uy * x + ux * h * sign];
+}
+
+// --- Poses laterales compartidas ---
+const S_PUSH   = [[106,97, 78,86, 79,114, 138,113], [106,104, 78,93, 79,114, 138,113]];
+const S_PULL   = [[90,78, 90,48, 90,20, 89,115], [90,68, 90,38, 90,20, 92,103]];
+const S_CURL   = [[96,80, 96,50, 96,78, 94,116], [96,80, 96,50, 82,48, 94,116]];
+const S_PRESS  = [[96,80, 96,50, 80,46, 94,116], [96,80, 96,50, 96,22, 94,116]];
+const S_LUNGE  = [[96,80, 96,50, 98,79, 94,116, 100,116], [82,100, 84,70, 98,94, 54,116, 110,116]];
+const S_STAND  = [96,80, 96,50, 98,79, 94,116, 100,116];
+
+const PATTERNS = {
+  // ---------- FLEXIONES ----------
+  pushup: { dur: 1700, arm: -1, leg: 1, cue: 'Cuerpo en línea recta; baja hasta que el pecho roce el suelo y empuja sin dejar caer la cadera.',
+    poses: S_PUSH,
+    front: [[96,86, 96,56, 86,58, 106,58, 90,116, 102,116]],
+    frontCue: 'Manos a la anchura de los hombros, a la altura del pecho.' },
+  pushup_wide: { dur: 1700, arm: -1, leg: 1, cue: 'Flexión con manos y pies bien abiertos: baja controlando y empuja con el pecho.',
+    poses: S_PUSH,
+    front: [[96,86, 96,56, 76,58, 116,58, 78,116, 114,116]],
+    frontCue: 'Manos y pies muy abiertos, las manos a la altura del pecho.' },
+  pushup_narrow: { dur: 1700, arm: -1, leg: 1, cue: 'Flexión con las manos juntas bajo el pecho; los codos rozan el torso al bajar.',
+    poses: S_PUSH,
+    front: [[96,86, 96,56, 90,58, 102,58, 88,116, 104,116]],
+    frontCue: 'Manos estrechas, a la altura del pecho.' },
+  pushup_diamond: { dur: 1700, arm: -1, leg: 1, cue: 'Manos juntas formando un rombo bajo el pecho: baja hasta que el pecho toque las manos.',
+    poses: S_PUSH,
+    front: [[96,86, 96,56, 94,58, 98,58, 88,116, 104,116]],
+    frontCue: 'Manos tocándose en rombo, bajo el pecho.' },
+  pushup_decline: { dur: 1700, arm: -1, leg: 1, prop: 'box', cue: 'Pies elevados en una silla o banco: más carga en la parte alta del pecho y los hombros.',
+    poses: [[110,96, 80,94, 80,112, 140,96], [110,90, 80,84, 80,112, 140,96]] },
+  plyo_pushup: { dur: 1400, arm: -1, leg: 1, cue: 'Flexión explosiva: empuja para despegar las manos del suelo y amortigua la caída con los codos.',
+    poses: [[106,104, 78,93, 79,114, 138,113], [106,97, 78,86, 79,114, 138,113], [104,88, 76,78, 80,96, 134,102]],
+    front: [[96,86, 96,56, 86,78, 106,78, 90,116, 102,116], [96,86, 96,56, 80,70, 112,70, 90,116, 102,116]] },
+  one_arm_pushup: { dur: 1800, arm: -1, leg: 1, cue: 'Una sola mano apoyada en el centro, la otra a la espalda y los pies abiertos para estabilizar.',
+    poses: [[106,97, 78,86, 79,114, 138,113], [106,105, 78,94, 79,114, 138,113]],
+    front: [[96,86, 96,56, 96,58, 106,72, 82,116, 110,116]],
+    frontCue: 'Solo una mano apoya, a la altura del pecho; la otra va a la espalda.' },
+  dive_bomber: { dur: 2400, arm: -1, leg: 1, cue: 'De perro boca abajo (cadera alta), baja la cabeza en arco hasta arquear la espalda en cobra y vuelve atrás.',
+    poses: [[108,76, 82,86, 82,114, 112,113], [112,96, 84,92, 84,112, 140,112], [110,108, 86,90, 86,114, 140,113]] },
+  plank: { dur: 1800, arm: -1, leg: 1, cue: 'Plancha con codos pegados: aguanta alineado y baja a chaturanga y sube a plancha.',
+    poses: [[104,97, 78,88, 79,114, 138,112], [104,100, 78,96, 79,114, 138,112]] },
+  sphinx: { dur: 1700, arm: -1, leg: 1, cue: 'Desde el apoyo en antebrazos, empuja hasta estirar los codos manteniendo el cuerpo recto como una tabla.',
+    poses: [[106,98, 78,86, 79,108, 138,113], [104,97, 78,86, 79,114, 138,113]] },
+
+  // ---------- DOMINADAS ----------
+  pullup_wide: { dur: 1900, arm: 1, leg: 1, prop: 'bar', cue: 'Agarre prono (palmas hacia fuera) y manos anchas: sube hasta pasar la barbilla y baja controlando.',
+    poses: S_PULL,
+    front: [[96,78, 96,48, 78,22, 114,22, 89,115, 103,115]],
+    frontCue: 'Frontal: manos anchas, agarre prono (palmas hacia fuera).' },
+  pullup_closed: { dur: 1900, arm: 1, leg: 1, prop: 'bar', cue: 'Agarre prono con las manos juntas (o agarrando una toalla): sube y baja sin balanceo.',
+    poses: S_PULL,
+    front: [[96,78, 96,48, 92,22, 100,22, 89,115, 103,115]],
+    frontCue: 'Frontal: manos juntas, agarre prono.' },
+  chinup: { dur: 1900, arm: 1, leg: 1, prop: 'bar', cue: 'Agarre supino (palmas hacia ti) y manos estrechas: tira con los codos hacia abajo y atrás.',
+    poses: S_PULL,
+    front: [[96,78, 96,48, 87,24, 105,24, 89,115, 103,115]],
+    frontCue: 'Frontal: manos estrechas, agarre supino (palmas hacia ti).' },
+  pullup_switch: { dur: 2400, arm: 1, leg: 1, prop: 'bar', cue: 'Cambia de agarre cada 2 repeticiones (prono ancho → estrecho → supino) sin soltar la barra.',
+    poses: S_PULL,
+    front: [[96,78, 96,48, 78,22, 114,22, 89,115, 103,115], [96,78, 96,48, 92,22, 100,22, 89,115, 103,115]] },
+  pullup_corncob: { dur: 2200, arm: 1, leg: 1, prop: 'bar', cue: 'Sube a media altura y mueve las rodillas y la cadera de lado a lado, como desgranando una mazorca.',
+    poses: S_PULL,
+    front: [[86,70, 96,40, 90,22, 102,22, 80,104, 92,106], [106,70, 96,40, 90,22, 102,22, 100,106, 112,104]] },
+  dip: { dur: 1700, arm: 1, leg: 1, prop: 'bench', cue: 'Manos en el borde de la silla, codos hacia atrás: baja hasta 90º de codo y empuja hasta estirar.',
+    poses: [[80,100, 102,80, 122,98, 50,114], [70,104, 96,92, 122,98, 44,116]] },
+
+  // ---------- ESPALDA ----------
+  row_bent: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'Torso inclinado y espalda recta: lleva los codos hacia atrás pegando las mancuernas al costado.',
+    // Como en la referencia: torso a ~45° con espalda recta, brazos colgando
+    // casi rectos bajo los hombros y pies bajo la cadera con rodillas suaves.
+    poses: [[104,86, 84,66, 82,94, 111,113], [104,86, 84,66, 94,84, 111,113]],
+    front: [[96,82, 96,52, 86,78, 106,78, 90,116, 102,116], [96,82, 96,52, 86,64, 106,64, 90,116, 102,116]],
+    frontCue: 'Las dos mancuernas suben a la vez.' },
+  row_one: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'Una sola mancuerna: apoya la otra mano en la rodilla, lleva el codo atrás y baja controlando.',
+    poses: [[104,86, 84,66, 82,94, 111,113], [104,86, 84,66, 94,84, 111,113]],
+    front: [[96,82, 96,52, 86,78, 106,78, 90,116, 102,116], [96,82, 96,52, 86,64, 106,78, 90,116, 102,116]],
+    frontCue: 'Solo un brazo trabaja; el otro queda apoyado.' },
+  fly_bent: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'Torso inclinado: abre los brazos hacia los lados apretando los omóplatos y baja sin balancear.',
+    poses: [[106,82, 78,70, 74,98, 128,112], [106,82, 78,70, 52,78, 128,112]],
+    front: [[96,82, 96,52, 86,78, 106,78, 90,116, 102,116], [96,82, 96,52, 70,68, 122,68, 90,116, 102,116]],
+    frontCue: 'Apertura lateral: los brazos salen hacia los lados.' },
+
+  // ---------- HOMBROS Y TRÍCEPS ----------
+  press_alt: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Prensa un brazo cada vez: mientras uno sube, el otro espera a la altura del hombro.',
+    poses: S_PRESS,
+    front: [[96,80, 96,50, 86,24, 106,52, 89,116, 103,116], [96,80, 96,50, 86,52, 106,24, 89,116, 103,116]],
+    frontCue: 'Brazos alternos.' },
+  y_press: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'Empuja las mancuernas hacia arriba y afuera formando una Y por encima de la cabeza.',
+    poses: S_PRESS,
+    front: [[96,80, 96,50, 86,52, 106,52, 89,116, 103,116], [96,80, 96,50, 72,28, 120,28, 89,116, 103,116]],
+    frontCue: 'Arriba los brazos forman una Y.' },
+  swimmers_press: { dur: 2400, arm: -1, leg: 1, weight: true, foot: true, cue: 'Curl hasta los hombros, gira las palmas hacia fuera y prensa arriba; vuelve deshaciendo el giro.',
+    poses: [[96,80, 96,50, 96,78, 94,116], [96,80, 96,50, 82,50, 94,116], [96,80, 96,50, 96,22, 94,116]] },
+  tri_kick: { dur: 1500, arm: -1, leg: 1, weight: true, foot: true, cue: 'Brazo pegado al costado con el codo alto y fijo: extiende el antebrazo hacia atrás y aprieta el tríceps.',
+    poses: [[104,86, 78,72, 96,84, 128,112], [104,86, 78,72, 106,70, 128,112]] },
+  tri_over: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Codos apuntando al techo y cerca de la cabeza: estira los brazos por encima de la cabeza y controla la bajada.',
+    poses: [[96,80, 96,50, 112,46, 94,116], [96,80, 96,50, 96,22, 94,116]],
+    front: [[96,80, 96,50, 84,48, 108,48, 89,116, 103,116], [96,80, 96,50, 86,24, 106,24, 89,116, 103,116]] },
+  tri_lying: { dur: 1700, arm: 1, leg: 1, weight: true, cue: 'Tumbado con rodillas flexionadas: baja las mancuernas hacia la frente doblando solo los codos y extiende.',
+    poses: [[112,104, 82,104, 68,92, 126,116], [112,104, 82,104, 88,76, 126,116]] },
+  throw_bomb: { dur: 1500, arm: -1, leg: 1, weight: true, foot: true, cue: 'Un brazo detrás de la cabeza: extiéndelo hacia arriba y adelante como si lanzaras una bomba y vuelve despacio.',
+    poses: [[96,80, 96,50, 112,46, 94,116], [96,80, 96,50, 78,30, 94,116]] },
+  side_tri: { dur: 1700, arm: 1, leg: 1, cue: 'Tumbado de lado, apoyado en una mano: sube y baja el cuerpo estirando el codo (trabajo de tríceps).',
+    poses: [[108,94, 80,86, 84,114, 130,114], [108,102, 80,98, 84,114, 130,114]] },
+  pike_press: { dur: 1700, arm: -1, leg: 1, cue: 'En pica (cadera alta): baja la coronilla hacia el suelo y empuja hasta estirar los brazos.',
+    poses: [[110,78, 84,90, 84,114, 112,109], [110,72, 84,84, 84,112, 112,109]] },
+  upright_row: { dur: 1500, arm: 1, leg: 1, weight: true, foot: true, cue: 'Tira hacia arriba pegado al cuerpo subiendo los codos por encima de las manos, como si te abrocharas la camisa.',
+    poses: [[96,80, 96,50, 90,78, 94,116], [96,80, 96,50, 86,54, 94,116]],
+    front: [[96,80, 96,50, 88,78, 104,78, 89,116, 103,116], [96,80, 96,50, 88,62, 104,62, 89,116, 103,116]],
+    frontCue: 'Los codos suben abiertos hacia los lados.' },
+  scarecrow: { dur: 1500, arm: 1, leg: 1, weight: true, foot: true, cue: 'Codos altos a la altura de los hombros: rota los antebrazos arriba y abajo sin mover el brazo.',
+    poses: [[96,80, 96,50, 111,36, 94,116], [96,80, 96,50, 110,64, 94,116]],
+    front: [[96,80, 96,50, 72,40, 120,40, 89,116, 103,116], [96,80, 96,50, 72,60, 120,60, 89,116, 103,116]],
+    frontCue: 'Codos a la altura de los hombros girando.' },
+  circles: { dur: 2200, arm: 1, leg: 1, weight: true, foot: true, cue: 'Brazos en cruz a la altura de los hombros: dibuja círculos pequeños y controlados con las mancuernas.',
+    poses: [[96,80, 96,50, 72,56, 94,116], [96,80, 96,50, 70,40, 94,116], [96,80, 96,50, 86,38, 94,116], [96,80, 96,50, 86,58, 94,116]],
+    front: [[96,80, 96,50, 64,50, 128,50, 89,116, 103,116], [96,80, 96,50, 68,40, 124,40, 89,116, 103,116], [96,80, 96,50, 68,58, 124,58, 89,116, 103,116]],
+    frontCue: 'Círculos con los brazos extendidos a los lados.' },
+
+  // ---------- BÍCEPS ----------
+  curl: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Codos pegados al torso, sube las mancuernas girando las palmas hacia arriba y aprieta arriba.',
+    poses: S_CURL,
+    front: [[96,80, 96,50, 85,78, 107,78, 89,116, 103,116], [96,80, 96,50, 85,64, 107,64, 89,116, 103,116]],
+    frontCue: 'Los dos brazos suben a la vez.' },
+  curl_inout: { dur: 1800, arm: -1, leg: 1, weight: true, foot: true, cue: 'Curl normal y, al llegar arriba, gira los hombros hacia fuera para hacer un curl abierto; junta y repite.',
+    poses: S_CURL,
+    front: [[96,80, 96,50, 74,64, 118,64, 89,116, 103,116], [96,80, 96,50, 90,62, 102,62, 89,116, 103,116]],
+    frontCue: 'Arriba: manos "out" (abiertas) y "in" (juntas).' },
+  curl_open: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Curl con los codos abiertos hacia los lados (forma de W): sube sin juntar los codos.',
+    poses: S_CURL,
+    front: [[96,80, 96,50, 88,78, 104,78, 89,116, 103,116], [96,80, 96,50, 74,62, 118,62, 89,116, 103,116]],
+    frontCue: 'Codos abiertos hacia los lados.' },
+  curl_cross: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'Curl en diagonal hacia el hombro contrario, girando la muñeca al final del recorrido.',
+    poses: S_CURL,
+    front: [[96,80, 96,50, 85,78, 107,78, 89,116, 103,116], [96,80, 96,50, 106,58, 107,78, 89,116, 103,116]],
+    frontCue: 'La mano cruza hacia el hombro opuesto.' },
+  curl_alt: { dur: 1500, arm: -1, leg: 1, weight: true, foot: true, cue: 'Curls alternos: un brazo sube mientras el otro baja, sin balancear el torso.',
+    poses: S_CURL,
+    front: [[96,80, 96,50, 85,64, 107,78, 89,116, 103,116], [96,80, 96,50, 85,78, 107,64, 89,116, 103,116]],
+    frontCue: 'Un brazo cada vez.' },
+  curl_hammer: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Agarre neutro (martillo): la muñeca no gira, sube la mancuerna manteniendo la palma hacia dentro.',
+    poses: [[96,80, 96,50, 96,78, 94,116], [96,80, 96,50, 84,52, 94,116]],
+    front: [[96,80, 96,50, 88,78, 104,78, 89,116, 103,116], [96,80, 96,50, 88,62, 104,62, 89,116, 103,116]],
+    frontCue: 'Agarre neutro, palmas enfrentadas.' },
+  curl_static: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Sube a 90º y aguanta apretando (isométrico) con una pequeña pulsación; baja despacio.',
+    poses: [[96,80, 96,50, 96,78, 94,116], [96,80, 96,50, 83,56, 94,116], [96,80, 96,50, 83,52, 94,116]] },
+  curl_squat: { dur: 1700, arm: -1, leg: 1, weight: true, foot: true, cue: 'En cuclillas, con el torso ligeramente inclinado: haz el curl manteniendo la espalda recta.',
+    poses: [[96,102, 90,74, 88,100, 92,116, 102,116], [96,102, 90,74, 74,70, 92,116, 102,116]] },
+  curl_conc: { dur: 1700, arm: -1, leg: 1, weight: true, prop: 'seat', seatX: 76, cue: 'Sentado, con el codo apoyado en la cara interna del muslo: sube sin balancear el hombro.',
+    poses: [[92,102, 94,72, 94,100, 118,116], [92,102, 94,72, 82,68, 118,116]] },
+
+  // ---------- HOMBROS (elevaciones) ----------
+  lateral_raise: { dur: 1600, arm: -1, leg: 1, weight: true, foot: true, cue: 'Brazos casi estirados: elévalos hasta la altura de los hombros con movimiento suave, sin impulso.',
+    poses: [[96,80, 96,50, 96,78, 94,116], [96,80, 96,50, 68,54, 94,116]],
+    front: [[96,80, 96,50, 85,78, 107,78, 89,116, 103,116], [96,80, 96,50, 64,56, 128,56, 89,116, 103,116]],
+    frontCue: 'Los brazos suben hacia los lados (hasta la altura de los hombros).' },
+
+  // ---------- PIERNAS ----------
+  lunge: { dur: 1800, arm: 1, leg: 1, foot: true, cue: 'Paso al frente y baja flexionando ambas rodillas hasta rozar el suelo con la de atrás; empuja para volver.',
+    poses: S_LUNGE },
+  lunge_rev: { dur: 1800, arm: 1, leg: 1, foot: true, cue: 'Lleva un pie atrás, baja la rodilla de atrás hacia el suelo y vuelve empujando con la pierna adelantada.',
+    poses: [S_STAND, [86,100, 88,70, 102,96, 90,116, 118,116]] },
+  lunge_side: { dur: 1800, arm: 1, leg: 1, foot: true, cue: 'Paso lateral amplio: flexiona esa rodilla llevando la cadera atrás mientras la otra pierna queda estirada.',
+    poses: [S_STAND, [78,98, 80,68, 94,94, 60,116, 110,116]],
+    front: [[96,80, 96,50, 85,78, 107,78, 90,116, 102,116], [84,96, 88,66, 76,80, 104,80, 62,116, 120,116]],
+    frontCue: 'Paso lateral: una rodilla se flexiona y la otra pierna queda estirada.' },
+  lunge_three: { dur: 2400, arm: 1, leg: 1, foot: true, cue: 'Tres zancadas seguidas: al frente, atrás y al lado, alternando piernas.',
+    poses: [[82,100, 84,70, 98,94, 54,116, 110,116], [86,100, 88,70, 102,96, 90,116, 118,116], [78,98, 80,68, 94,94, 60,116, 110,116]] },
+  lunge_sneaky: { dur: 1700, arm: 1, leg: 1, foot: true, cue: 'Zancadas profundas de puntillas, con los brazos estirados arriba y avanzando despacio.',
+    poses: [[84,100, 86,70, 86,42, 54,112, 110,112], [88,98, 90,68, 90,40, 60,110, 112,110]] },
+  lunge_reach: { dur: 2200, arm: 1, leg: 1, foot: true, cue: 'Zancada lateral tocando el suelo con la mancuerna y, al subir, extiende el brazo por encima de la cabeza.',
+    poses: [[80,100, 82,70, 86,96, 54,116, 110,116], [96,80, 96,50, 92,24, 94,116, 100,116]] },
+  toe_lunge: { dur: 1700, arm: 1, leg: 1, foot: true, cue: 'Zancada mantenida sobre las puntas de los pies (talones altos), con una pequeña pulsación.',
+    poses: [[84,98, 86,68, 98,92, 56,112, 110,112], [84,100, 86,70, 98,94, 56,114, 110,114]] },
+  deadlift_squat: { dur: 1800, arm: 1, leg: 1, foot: true, cue: 'A una pierna: inclina el torso hacia delante llevando la otra pierna atrás y baja hasta tocar el suelo; sube controlando.',
+    poses: [[96,80, 96,50, 98,78, 94,116, 100,116], [110,86, 82,74, 82,102, 96,116, 134,96]] },
+  squat_calf: { dur: 2200, arm: 1, leg: 1, foot: true, cue: 'Baja en sentadilla, sube y termina de puntillas apretando los gemelos; baja y repite.',
+    poses: [[96,80, 96,50, 98,79, 94,116, 100,116], [96,102, 90,74, 72,80, 92,116, 102,116], [96,73, 96,43, 98,72, 94,109, 100,109]] },
+  squat_press: { dur: 1900, arm: -1, leg: 1, weight: true, foot: true, cue: 'Baja en sentadilla con las mancuernas a los hombros y, al subir, elévalas en X por encima de la cabeza.',
+    poses: [[96,102, 90,74, 80,60, 92,116, 102,116], [96,80, 96,50, 96,22, 94,116, 100,116]],
+    front: [[96,102, 96,72, 86,58, 106,58, 80,116, 112,116], [96,80, 96,50, 70,28, 122,28, 89,116, 103,116]],
+    frontCue: 'Arriba los brazos forman una X.' },
+  chair_pose: { dur: 2000, arm: 1, leg: 1, foot: true, cue: 'Postura de la silla: cadera atrás como si te sentaras, rodillas flexionadas y brazos estirados hacia arriba.',
+    poses: [[72,96, 80,68, 82,40, 102,116, 104,116], [72,98, 80,70, 82,42, 102,116, 104,116]] },
+  wall_sit: { dur: 2000, arm: 1, leg: 1, prop: 'wall', foot: true, cue: 'Espalda apoyada en la pared y muslos en paralelo al suelo: mantén la posición respirando con normalidad.',
+    poses: [[100,96, 100,66, 112,84, 128,116, 132,116], [100,98, 100,68, 112,86, 128,116, 132,116]] },
+  wall_sit_single: { dur: 2000, arm: 1, leg: 1, prop: 'wall', foot: true, cue: 'Igual que Wall Squat pero con una sola pierna apoyada; la otra se extiende en el aire.',
+    poses: [[100,96, 100,66, 112,84, 128,116, 134,102], [100,98, 100,68, 112,86, 128,116, 134,104]] },
+  calf_raise: { dur: 1400, arm: 1, leg: 1, foot: true, cue: 'De pie, elévate sobre las puntas de los pies lo más alto posible y baja despacio hasta el talón (tres posiciones: puntas fuera, paralelas y dentro).',
+    poses: [[96,80, 96,50, 98,79, 94,116, 100,116], [96,73, 96,43, 98,72, 94,109, 100,109]] },
+  speed_squat: { dur: 700, arm: 1, leg: 1, foot: true, cue: 'Sentadillas rápidas y cortas cargando el 80 % del peso en una pierna y el 20 % en la otra; cambia de lado.',
+    poses: [[96,84, 96,54, 98,82, 94,114, 102,116], [96,94, 92,66, 86,80, 92,114, 102,116]] },
+  groucho: { dur: 1600, arm: 1, leg: 1, foot: true, cue: 'Sentadilla baja mantenida: camina de lado con pasos cortos sin subir la cadera.',
+    poses: [[96,102, 90,74, 78,84, 92,116, 102,116], [104,102, 98,74, 86,84, 100,116, 110,116]],
+    front: [[96,100, 96,70, 90,84, 102,84, 86,116, 106,116], [104,100, 104,70, 98,84, 110,84, 92,116, 114,116]],
+    frontCue: 'Pasos laterales en sentadilla baja.' },
+  skater: { dur: 1500, arm: 1, leg: 1, foot: true, cue: 'Salta de lado a lado llevando la pierna de atrás cruzada por detrás, como un patinador, y aterriza suave.',
+    poses: [[86,92, 82,64, 70,76, 96,116, 118,100], [112,92, 116,64, 128,76, 102,116, 80,100]],
+    front: [[82,94, 82,64, 70,76, 92,76, 58,116, 100,104], [110,94, 110,64, 100,76, 122,76, 104,104, 122,116]],
+    frontCue: 'Salto lateral con la pierna de atrás cruzada.' },
+  jump: { dur: 1300, arm: 1, leg: 1, foot: true, cue: 'Saltos pequeños y rápidos de un lado a otro del hueco o la toalla, cayendo sobre las puntas de los pies.',
+    poses: [[96,96, 92,68, 86,80, 94,116, 102,116], [96,78, 94,48, 88,60, 94,110, 102,110]],
+    front: [[96,88, 96,58, 85,76, 107,76, 74,116, 118,116], [96,76, 96,46, 85,64, 107,64, 90,108, 102,108]],
+    frontCue: 'Salta con los pies juntos y aterriza con los pies abiertos.' },
+  halfback: { dur: 1500, arm: 1, leg: 1, foot: true, cue: 'Dos saltos laterales a una pierna hacia cada lado y vuelta atrás corriendo con rodillas altas.',
+    poses: [[86,92, 82,64, 70,76, 96,116, 118,100], [112,92, 116,64, 128,76, 102,116, 80,100]],
+    front: [[82,86, 82,56, 70,70, 92,70, 82,116, 104,96], [110,86, 110,56, 100,70, 122,70, 104,96, 122,116]] },
+
+  // ---------- CORE ----------
+  crunch: { dur: 1700, arm: 1, leg: 1, cue: 'Tumbado: abraza las rodillas al pecho y luego estira piernas y brazos hacia fuera.',
+    poses: [[114,106, 84,104, 66,96, 146,112], [114,106, 86,98, 92,88, 98,103]] },
+  in_out: { dur: 1700, arm: 1, leg: 1, cue: 'Sentado con los pies en el aire y los brazos estirados arriba: lleva las rodillas al pecho y vuelve a estirar las piernas.',
+    poses: [[96,102, 90,74, 92,46, 128,110], [96,102, 90,74, 92,46, 108,92]] },
+  situp: { dur: 2000, arm: 1, leg: 1, cue: 'Tumbado: incorpórate llevando las manos hacia los pies y rueda hacia atrás controlando el movimiento.',
+    poses: [[110,106, 80,106, 76,98, 136,112], [110,104, 90,84, 78,86, 136,112]],
+    front: [[96,88, 96,58, 86,80, 106,80, 70,116, 122,116], [96,84, 96,64, 84,90, 108,90, 70,116, 122,116]],
+    frontCue: 'Piernas bien abiertas.' },
+  bicycle: { dur: 1400, arm: 1, leg: 1, cue: 'Pedalea en el aire: lleva un codo hacia la rodilla contraria mientras la otra pierna se estira.',
+    poses: [[112,104, 86,98, 96,86, 100,100, 148,102], [112,104, 86,98, 96,86, 148,102, 100,100]] },
+  scissors: { dur: 1400, arm: 1, leg: 1, cue: 'Con las piernas estiradas, cruza una sobre la otra en tijera: una sube y la otra baja sin tocar el suelo.',
+    poses: [[112,106, 80,106, 74,98, 112,70, 148,102], [112,106, 80,106, 74,98, 148,102, 112,70]] },
+  hip_rock: { dur: 1500, arm: 1, leg: 1, cue: 'Piernas estiradas hacia el techo: eleva la cadera del suelo apretando el abdomen bajo y baja sin impulsarte.',
+    poses: [[112,106, 80,106, 74,98, 112,70], [112,98, 82,100, 76,92, 112,62]] },
+  oblique_vup: { dur: 1700, arm: 1, leg: 1, cue: 'Tumbado de lado a 45º: eleva a la vez la pierna y el hombro para que se encuentren, y baja con control.',
+    poses: [[110,106, 86,96, 80,88, 140,106], [110,106, 96,88, 88,80, 131,71]] },
+  leg_climb: { dur: 1700, arm: 1, leg: 1, cue: 'Una pierna estirada arriba: trepa con las manos por esa pierna hasta el tobillo y desciende igual.',
+    poses: [[112,106, 84,104, 100,96, 104,72, 146,100], [112,104, 90,90, 101,78, 104,72, 146,100]] },
+  twist: { dur: 2600, arm: 1, leg: -1, cue: 'Sentado con las rodillas algo flexionadas y las manos unidas frente al pecho: gira el tronco de lado a lado; el esquema muestra el vaivén de los brazos.',
+    poses: [[96,102, 94,72, 112,88, 122,116], [96,102, 94,72, 78,92, 122,116]] },
+  steam_engine: { dur: 1400, arm: 1, leg: 1, foot: true, cue: 'De pie con las manos detrás de la cabeza: sube la rodilla hacia el codo contrario y alterna.',
+    poses: [[96,80, 96,50, 104,44, 96,116, 96,116], [96,80, 92,52, 100,44, 96,116, 78,88]] },
+  superman: { dur: 1800, arm: 1, leg: 1, cue: 'Boca abajo: levanta a la vez brazos y piernas del suelo y aguanta arriba un instante antes de bajar.',
+    poses: [[104,110, 78,108, 50,110, 140,112], [104,108, 78,100, 52,92, 138,102]] },
+  banana_roll: { dur: 1900, arm: 1, leg: 1, cue: 'Boca arriba con brazos y piernas estirados y altos: mantenlos sin tocar el suelo y rueda de lado a lado.',
+    poses: [[110,104, 80,104, 56,100, 110,70], [110,106, 80,106, 56,96, 112,72]] },
+  superman_banana: { dur: 1800, arm: 1, leg: 1, cue: 'Alterna rápido entre superman (boca abajo, brazos y piernas altos) y banana (boca arriba, brazos y piernas altos).',
+    poses: [[104,108, 78,100, 52,92, 138,102], [110,104, 80,104, 56,100, 110,68]] },
+  bow_boat: { dur: 1900, arm: 1, leg: 1, cue: 'Pasa de arco (boca abajo con brazos y piernas altos) a barca (en V sentado equilibrando) y vuelve.',
+    poses: [[106,110, 78,104, 52,94, 138,98], [100,108, 84,84, 70,80, 120,80]] },
+  side_plank: { dur: 1800, arm: 1, leg: 1, cue: 'De lado, apoyado en el antebrazo: eleva la cadera hasta formar una línea recta y baja medio controlado.',
+    poses: [[110,106, 82,102, 76,110, 146,110], [110,96, 82,92, 76,104, 140,108]] },
+  reach_under: { dur: 2200, arm: 1, leg: 1, cue: 'Flexión y, al subir, gira de lado levantando un brazo hacia el techo y pasa el otro por debajo del cuerpo.',
+    poses: [[106,97, 78,86, 79,114, 138,113], [106,98, 82,92, 66,74, 138,106]] },
+  squat_run: { dur: 800, arm: 1, leg: 1, weight: true, foot: true, cue: 'En cuclillas bajas, con mancuernas ligeras: corre en el sitio moviendo los brazos como al trotar.',
+    poses: [[96,100, 90,72, 76,66, 92,116, 102,116], [96,100, 90,72, 74,84, 92,116, 102,116]] },
+  lunge_kcp: { dur: 2400, arm: -1, leg: 1, weight: true, foot: true, cue: 'Zancada, inclina el torso y extiende los tríceps atrás, sube, haz curl y termina prensando sobre la cabeza.',
+    poses: [[82,100, 84,70, 72,70, 54,116, 110,116], [96,80, 96,50, 82,48, 94,116, 100,116], [96,80, 96,50, 96,22, 94,116, 100,116]] },
+  prison_pushup: { dur: 2200, arm: -1, leg: 1, cue: 'Flexión, rodilla al pecho, otra flexión con la otra rodilla y salto a pie de pájaro.',
+    poses: [[106,97, 78,86, 79,114, 138,113, 134,113], [106,97, 78,86, 79,114, 138,113, 96,106], [106,104, 78,93, 79,114, 138,113, 96,106]] },
+  dip_leg_raise: { dur: 1900, arm: 1, leg: 1, cue: 'En posición de mesa invertida: sube y baja la cadera mientras mantienes una pierna estirada arriba.',
+    poses: [[110,80, 86,88, 100,112, 110,116, 114,48], [110,90, 86,96, 100,112, 110,116, 114,56]] },
+  dreya_roll: { dur: 2200, arm: 1, leg: 1, cue: 'Rueda hacia atrás hasta casi pasar los pies por la cabeza y vuelve rodando hacia delante para ponerte de pie.',
+    poses: [[96,96, 90,68, 84,80, 94,116, 102,116], [104,104, 76,96, 60,86, 86,74, 88,78]] },
+  fly_row_press: { dur: 6000, arm: -1, leg: 1, weight: true, foot: true, loop: true,
+    cue: 'De pie: elevación lateral, baja, remo vertical y press por encima de la cabeza. Deshaz el press y vuelve a empezar.',
+    poses: [S_CURL[0], [96,80,96,50,68,50,94,116], S_CURL[0], [96,80,96,50,86,54,94,116], S_PRESS[0], S_PRESS[1], S_PRESS[0]],
+    front: [[96,80,96,50,85,78,107,78,89,116,103,116], [96,80,96,50,56,50,136,50,89,116,103,116], [96,80,96,50,85,78,107,78,89,116,103,116], [96,80,96,50,88,58,104,58,89,116,103,116], [96,80,96,50,70,36,122,36,89,116,103,116], [96,80,96,50,85,21,107,21,89,116,103,116], [96,80,96,50,70,36,122,36,89,116,103,116]] },
+  punch: { dur: 1200, arm: 1, leg: 1, weight: true, foot: true, cue: 'Golpea al frente con el peso de la cadera: puño a la altura del hombro y vuelve a la guardia por el pecho.',
+    poses: [[96,80, 96,50, 86,58, 94,116], [96,80, 96,50, 68,52, 94,116]],
+    front: [[96,80, 96,50, 90,52, 104,52, 89,116, 103,116], [96,80, 96,50, 90,52, 80,58, 89,116, 103,116]],
+    frontCue: 'Golpe cruzado al lado opuesto.' },
+
+  // ---------- OTROS ----------
+  mountain_climber: { dur: 900, arm: -1, leg: 1, cue: 'Desde plancha, lleva las rodillas al pecho alternándolas como si corrieras.',
+    poses: [[104,97, 78,88, 79,114, 138,112, 102,104], [104,97, 78,88, 79,114, 102,104, 138,112]] },
+};
+
+// Correcciones de movimiento. Las poses son objetivos; el esqueleto conserva
+// longitudes constantes. Los movimientos de aislamiento se definen por ángulos
+// para que el codo no viaje al hombro al acercar la mano al cuerpo.
+const wave = t => (1 - Math.cos(2 * Math.PI * t)) / 2;
+const mix = (a, b, t) => a + (b - a) * t;
+const polar = (p, length, angle) => [p[0] + length * Math.cos(angle), p[1] + length * Math.sin(angle)];
+const radians = deg => deg * Math.PI / 180;
+function limb(a, target, upper, lower, sign = 1) {
+  const direction = norm2(target[0] - a[0], target[1] - a[1]);
+  if (!direction[0] && !direction[1]) direction[1] = 1;
+  const distance = Math.max(Math.abs(upper - lower) + 1e-6,
+    Math.min(upper + lower, Math.hypot(target[0] - a[0], target[1] - a[1])));
+  const end = [a[0] + direction[0] * distance, a[1] + direction[1] * distance];
+  return [a, ik2(a, end, upper, lower, sign), end];
+}
+function angleLimb(a, lengths, angles) {
+  const joint = polar(a, lengths[0], radians(angles[0]));
+  return [a, joint, polar(joint, lengths[1], radians(angles[1]))];
+}
+
+// Flexiones: pie y mano fijos, cadera sobre la recta hombro–tobillo.
+const pushKeys = ['pushup','pushup_wide','pushup_narrow','pushup_diamond','one_arm_pushup','plank','pushup_decline','plyo_pushup'];
+for (const key of pushKeys) {
+  const pat = PATTERNS[key];
+  pat.dur = key === 'plyo_pushup' ? 2200 : 3200;
+  pat.leg = -1;
+  pat.sample = t => {
+    const u = wave(t), decline = key === 'pushup_decline';
+    const foot = [138, decline ? 94 : 114];
+    const angle = radians(decline ? mix(176, 187, u) : mix(202, 185, u));
+    const hip = polar(foot, 38, angle), shoulder = polar(hip, 30, angle);
+    return [...hip, ...shoulder, 75, 114, ...foot];
+  };
+  // Esquema de la anchura de los apoyos, no una persona de pie. El brazo va
+  // extendido: hombro, codo y mano alineados en una misma recta, sin quiebre.
+  pat.frontLabel = 'Apoyos · desde arriba';
+  pat.frontStatic = true;
+  pat.frontStraightArms = true;
+  if (pat.front) pat.front = [pat.front[0]];
+}
+PATTERNS.one_arm_pushup.otherHand = (t, p) => [p[0], p[1]-7];
+PATTERNS.plyo_pushup.front = undefined;
+PATTERNS.pushup_decline.cue = 'Pies sobre un soporte estable: mantén el tronco alineado, flexiona los codos y vuelve a subir.';
+// Plyo/clap push-up: tras el empuje, el cuerpo completo (manos incluidas)
+// despega del suelo en línea recta; en el suelo la fase es la de una flexión.
+PATTERNS.plyo_pushup.sample = t => {
+  const u = wave(t);
+  const air = Math.pow(Math.max(0, Math.sin(2 * Math.PI * (t - .5))), 2) * 9;
+  const angle = radians(mix(mix(202, 185, u), 202, Math.min(1, air / 9)));
+  const foot = [138, 114 - air];
+  const hip = polar(foot, 38, angle), shoulder = polar(hip, 30, angle);
+  return [...hip, ...shoulder, 75, 114 - air, ...foot];
+};
+// Plank to Chaturanga Iso: baja el cuerpo flexionando los codos (cadera
+// sigue alineada) y haz pausa en ambos extremos del recorrido.
+PATTERNS.plank.sample = t => {
+  const u = Math.min(1, Math.max(0, (wave(t) - .3) / .4));
+  const angle = radians(mix(202, 189, u));
+  const foot = [138, 114];
+  const hip = polar(foot, 38, angle), shoulder = polar(hip, 30, angle);
+  return [...hip, ...shoulder, 75, 114, ...foot];
+};
+
+for (const key of ['curl','curl_hammer','curl_open','curl_cross','curl_inout','curl_alt','curl_static','curl_squat','curl_conc']) {
+  const pat = PATTERNS[key];
+  pat.dur = 3200;
+  pat.armAngles = (t, far) => [90, mix(95, 245, wave(key === 'curl_alt' && far ? t + .5 : t))];
+  // En el plano frontal la flexión hacia delante se acorta por perspectiva;
+  // la lateral es la vista útil para observar el recorrido del codo.
+  pat.front = undefined;
+  pat.frontCue = undefined;
+}
+PATTERNS.curl_static.armAngles = (t, far) => [90, far ? 180 : mix(95,245,wave(t))];
+PATTERNS.curl_static.cue = 'Mantén un brazo a 90° mientras el otro hace el curl; cambia de brazo después de la serie.';
+PATTERNS.curl_inout.cue = 'Alterna un curl al frente con otro abierto hacia fuera, manteniendo los codos cerca del torso.';
+PATTERNS.curl_one = { ...PATTERNS.curl, armAngles: (t, far) => [90, far ? 90 : mix(95,245,wave(t))], cue: 'De pie, trabaja un brazo cada vez con el codo estable y sin balancear el torso.' };
+PATTERNS.tri_kick.armAngles = t => [25, mix(100,25,wave(t))];
+PATTERNS.tri_over.armAngles = t => [-90, mix(20,-90,wave(t))];
+PATTERNS.tri_lying.armAngles = t => [-90, mix(190,270,wave(t))];
+PATTERNS.throw_bomb.armAngles = t => [-100, mix(20,-120,wave(t))];
+PATTERNS.tri_over.front = undefined;
+PATTERNS.tri_side = { ...PATTERNS.tri_over, poses: [[96,80,86,52,100,40,94,116]], armAngles: (t, far) => far ? [90,90] : [-110,mix(0,-110,wave(t))] };
+PATTERNS.scarecrow.armAngles = t => [0,mix(-90,90,wave(t))];
+PATTERNS.scarecrow.front = undefined;
+PATTERNS.scarecrow.frontCue = undefined;
+
+// La barra y las manos comparten coordenada; se eleva el cuerpo, no el agarre.
+for (const key of ['pullup_wide','pullup_closed','chinup','pullup_switch','pullup_corncob']) {
+  const pat = PATTERNS[key];
+  pat.dur = 4200;
+  // Arriba el hombro queda bajo la barra y el codo flexionado hacia atrás
+  // y abajo (referencia: técnica de dominada), nunca por encima de la barra
+  // ni pegado al eje del cuerpo: con el hombro a 14 px de la barra el codo
+  // describe su arco hacia fuera desde la mitad del recorrido.
+  pat.poses = [[90,77,90,47,90,18,90,113], [90,62,90,32,90,18,90,100]];
+  pat.arm = 1;
+  pat.frontElbow = pullupFrontElbow; // en frontal el codo baja pegado al torso
+  const front = pat.front[0].slice();
+  front[0] = front[2] = 96; front[1] = 76; front[3] = 46;
+  front[5] = front[7] = 18; front[9] = front[11] = 112;
+  pat.front = [front, front.map((v,i) => [1,3,9,11].includes(i) ? v-14 : v)];
+}
+PATTERNS.pullup_switch.cue = 'Alterna series con agarre prono y supino. Cambia de agarre con control; no desplaces las manos durante la repetición.';
+PATTERNS.pullup_corncob.cue = 'Sube con agarre ancho y desplaza el torso hacia una mano y luego hacia la otra, manteniendo la barbilla cerca de la barra.';
+PATTERNS.pullup_corncob.front = [[96,77,96,47,72,18,120,18,89,113,103,113], [96,62,96,32,72,18,120,18,89,98,103,98], [88,62,88,32,72,18,120,18,81,98,95,98], [104,62,104,32,72,18,120,18,97,98,111,98], [96,62,96,32,72,18,120,18,89,98,103,98]];
+PATTERNS.pullup_corncob.poses = undefined; // El desplazamiento lateral solo se ve de frente.
+
+// Referencia del movimiento: https://www.youtube.com/watch?v=MLXhqMubCTM
+PATTERNS.row_alt = { ...PATTERNS.row_bent, front: undefined, frontCue: undefined,
+  otherHand: t => poseAt(PATTERNS.row_bent.poses, t+.5).slice(4,6) };
+PATTERNS.row_one.otherHand = () => [99,99];
+PATTERNS.row_one.singleWeight = true;
+PATTERNS.dip.poses = [[100,87,111,59,122,85,79,116], [100,101,111,73,122,85,79,116]];
+PATTERNS.dip.leg = 1; // rodillas flexionadas hacia arriba; no atraviesan el suelo
+for (const key of ['wall_sit','wall_sit_single']) {
+  PATTERNS[key].leg = -1;
+  PATTERNS[key].poses = [[100,95,100,65,113,87,119,114, key === 'wall_sit' ? 119 : 138, key === 'wall_sit' ? 114 : 95]];
+}
+PATTERNS.balanced_lunge = { ...PATTERNS.lunge, prop: 'lungeBox', leg2: -1,
+  cue: 'Apoya el empeine trasero en una silla estable. Flexiona la pierna delantera y sube sin mover los apoyos.',
+  poses: [[92,82,92,52,94,80,70,114,123,94], [92,97,92,67,94,95,70,114,123,94]] };
+PATTERNS.super_skater = { ...PATTERNS.deadlift_squat, cue: 'Sin saltar: flexiona la pierna de apoyo y lleva la otra hacia atrás, inclinando el torso; vuelve al equilibrio.' };
+PATTERNS.lunge.leg2 = PATTERNS.lunge_rev.leg2 = PATTERNS.toe_lunge.leg2 = -1;
+PATTERNS.bicycle.poses = [[96,104,84,77,74,103,121,92,132,108], [96,104,84,77,74,103,132,108,121,92]];
+PATTERNS.bicycle.cue = 'Sentado, torso inclinado y pies en el aire: pedalea con ambas piernas sin tumbarte. Repite en el sentido contrario.';
+PATTERNS.bicycle.sample = t => {
+  const foot = phase => [123+9*Math.cos(phase),100+8*Math.sin(phase)];
+  return [96,104,84,77,74,103,...foot(t*2*Math.PI),...foot(t*2*Math.PI+Math.PI)];
+};
+PATTERNS.crunch.poses = [[96,104,84,77,58,77,132,105], [96,104,84,77,106,95,110,94]];
+PATTERNS.crunch.cue = 'Sentado, recoge las rodillas y abrázalas; extiende las piernas y abre los brazos sin apoyar los pies.';
+PATTERNS.in_out.poses = [[96,104,84,77,74,104,132,105], [96,104,84,77,74,104,110,94]];
+PATTERNS.in_out.cue = 'Sentado con los pies en el aire y los brazos estirados arriba: lleva las rodillas al pecho y vuelve a estirar las piernas (apoyo de manos al suelo como modificación).';
+PATTERNS.scissors.dur = 5000;
+PATTERNS.scissors.legAngles = (t, far) => { const a = mix(-8,-88,wave(t+(far?.5:0))); return [a,a]; };
+PATTERNS.scissors.cue = 'Boca arriba, alterna una pierna vertical con la otra cerca del suelo. Mantén las rodillas extendidas y una breve pausa entre cambios.';
+PATTERNS.hip_roll = { ...PATTERNS.hip_rock, poses: [[112,105,82,105,64,111,125,84], [112,98,83,105,64,111,114,77]], cue: 'Junta las plantas de los pies y abre las rodillas. Acerca las piernas al torso y eleva suavemente la pelvis, sin impulso.' };
+PATTERNS.vup_roll = { ...PATTERNS.situp, front: undefined, frontCue: undefined, loop: true, dur: 6000,
+  poses: [[110,105,80,105,53,103,147,108], [110,105,100,77,124,91,147,108], [110,105,80,105,53,103,147,108], [110,105,90,83,113,68,131,75]],
+  cue: 'Alterna una incorporación con los pies en el suelo y una V elevando piernas y torso. Baja controlando entre ambas.' };
+PATTERNS.twist.poses = [[96,104,84,77,72,100,125,101], [96,104,84,77,106,100,125,101]];
+PATTERNS.situp.front = undefined;
+PATTERNS.situp.frontCue = undefined;
+PATTERNS.balance_pushup = { ...PATTERNS.pushup, front: undefined, frontCue: undefined,
+  otherHand: (t,p) => {
+    const u = t < .5 ? 0 : wave(2*t-1);
+    return [mix(75,p[2],u),mix(114,p[3]-28,u)];
+  } };
+PATTERNS.circles.loop = true;
+// Los círculos con los brazos extendidos solo se ven de frente; la vista
+// lateral mostraba codos flexionados y confundía el movimiento.
+PATTERNS.circles.view = 'front';
+PATTERNS.circles.poses = undefined;
+PATTERNS.circles.front = [[96,80,96,50,64,46,128,46,89,116,103,116], [96,80,96,50,60,50,132,50,89,116,103,116], [96,80,96,50,64,54,128,54,89,116,103,116], [96,80,96,50,68,50,124,50,89,116,103,116]];
+PATTERNS.circles.frontCue = 'Brazos extendidos a los lados, las manos dibujan círculos pequeños.';
+for (const key of ['superman','superman_banana','banana_roll','bow_boat','side_plank','reach_under','prison_pushup','mountain_climber','dip_leg_raise']) PATTERNS[key].leg = -1;
+// Recorridos en el suelo: rodillas hacia arriba, sin atravesar la esterilla.
+for (const key of ['in_out','crunch','bicycle','situp','vup_roll','hip_rock','hip_roll','oblique_vup','leg_climb','tri_lying','twist','dreya_roll']) PATTERNS[key].leg = -1;
+// Excepciones al sentido de flexión de rodilla para que la articulación no
+// atraviese la esterilla: los sentados recogen la rodilla hacia el techo y,
+// en el rollo invertido de Dreya, hacia el lado opuesto.
+PATTERNS.curl_conc.leg = -1;
+PATTERNS.side_tri.leg = -1;
+PATTERNS.dreya_roll.leg = 1;
+PATTERNS.hip_rock.legAngles = () => [-90,-90];
+PATTERNS.superman.armAngles = t => [mix(180,200,wave(t)),mix(180,200,wave(t))];
+PATTERNS.superman.legAngles = t => [mix(0,-12,wave(t)),mix(0,-12,wave(t))];
+PATTERNS.bow_boat.poses = [[106,108,78,102,128,94,136,96], [108,106,90,80,70,74,72,78]];
+PATTERNS.bow_boat.cue = 'Arco: boca abajo, sujeta los tobillos. Suelta y gira para pasar a barca, equilibrado sobre los glúteos. El esquema muestra las dos posiciones finales.';
+PATTERNS.pike_press.poses = [[110,80,86,98,74,114,125,114], [110,76,85,92,74,114,125,114]];
+PATTERNS.pike_press.leg = -1;
+// Posición alta en V real: tronco y brazos en una misma recta (mano–hombro–
+// cadera) y piernas en la otra (cadera–pie), con las manos y los pies en suelo.
+PATTERNS.dive_bomber.poses = [[122.3,80.2,97.8,97.4,74,114,139.5,114], [105,103,76,103,74,114,140,114], [110,108,88,88,74,114,147,114]];
+PATTERNS.dive_bomber.leg = -1;
+PATTERNS.dreya_roll.loop = true;
+PATTERNS.dreya_roll.dur = 6000;
+PATTERNS.dreya_roll.poses = [[96,80,96,50,97,78,94,116,100,116], [100,102,84,77,61,85,94,116,100,116], [108,105,78,105,52,99,100,71,103,72], [100,102,84,77,61,85,94,116,100,116]];
+PATTERNS.prison_pushup.loop = true;
+PATTERNS.prison_pushup.dur = 7000;
+PATTERNS.prison_pushup.poses = [[101,100,73,89,75,114,138,114,138,114], [100,108,70,105,75,114,138,114,138,114], [101,100,73,89,75,114,138,114,94,106], [100,108,70,105,75,114,138,114,138,114], [101,100,73,89,75,114,94,106,138,114], [100,101,88,74,75,100,94,116,100,116], [96,72,96,42,96,14,94,108,100,108]];
+PATTERNS.prison_pushup.cue = 'Desde plancha: flexión, rodilla al pecho y vuelta; repite con la otra rodilla. Recoge los pies y termina de pie con un salto controlado.';
+// Usa el plano que realmente permite ver el movimiento. No fingimos que una
+// elevación lateral sea una elevación frontal ni duplicamos vistas incompatibles.
+for (const key of ['press_alt','y_press','upright_row','lateral_raise','fly_bent','lunge_side','groucho','skater','halfback','fly_row_press']) PATTERNS[key].view = 'front';
+for (const key of ['row_bent','row_one','squat_press','punch']) { PATTERNS[key].front = undefined; PATTERNS[key].frontCue = undefined; }
+PATTERNS.press_alt.front = [[96,80,96,50,85,21,122,38,89,116,103,116], [96,80,96,50,70,38,107,21,89,116,103,116]];
+PATTERNS.lateral_raise.front = [[96,80,96,50,85,79,107,79,89,116,103,116], [96,80,96,50,56,50,136,50,89,116,103,116]];
+PATTERNS.jump.front = undefined;
+PATTERNS.jump.frontCue = undefined;
+PATTERNS.jump.sample = t => {
+  const x = 96+10*Math.cos(2*Math.PI*t), lift = 8*Math.pow(Math.sin(2*Math.PI*t),2);
+  return [x,82-lift,x-3,52-lift,x-13,73-lift,x-2,116-lift,x+2,116-lift];
+};
+PATTERNS.seated_fly = { ...PATTERNS.lateral_raise, prop: 'seat', seatX: 74,
+  front: [[96,100,96,70,85,99,107,99,74,116,118,116], [96,100,96,70,56,70,136,70,74,116,118,116]],
+  cue: 'Sentado en un apoyo estable, eleva los brazos hacia los lados con control.' };
+PATTERNS.seated_reverse_fly = { ...PATTERNS.fly_bent, prop: 'seat', seatX: 74,
+  front: [[96,100,96,70,85,99,107,99,74,116,118,116], [96,100,96,70,57,76,135,76,74,116,118,116]] };
+PATTERNS.punch.poses = [[112,104,82,104,82,76,130,116]];
+PATTERNS.punch.leg = -1;
+PATTERNS.punch.armAngles = (t, far) => [-90,mix(0,-90,wave(t+(far?.5:0)))];
+PATTERNS.punch.cue = 'Boca arriba, rodillas flexionadas y pies apoyados: alterna golpes diagonales hacia arriba con las mancuernas, sin bloquear los codos.';
+// Evita movimientos demasiado rápidos para una demostración de técnica.
+for (const pat of Object.values(PATTERNS)) pat.dur = Math.max(2600, pat.dur);
+
+// Normaliza sin mutar las poses compartidas (S_STAND, S_CURL, etc.).
+for (const pat of Object.values(PATTERNS)) {
+  if (!pat.poses) continue;
+  const twoFeet = pat.poses.some(p => p.length >= 10);
+  pat.poses = pat.poses.map(p => twoFeet && p.length < 10 ? [...p, p[6], p[7]] : p.slice());
+}
+
+// Interpolación suavizada: ida/vuelta o secuencia cíclica sin rebobinar.
+function poseAt(poses, t, loop = false) {
+  const n = poses.length;
+  if (n === 1) return poses[0].slice();
+  t = ((t % 1) + 1) % 1;
+  const half = n - 1;
+  const phase = t * 2 * half;
+  const q = loop ? t * n : (phase <= half ? phase : 2 * half - phase);
+  const i = Math.min(Math.floor(q), loop ? n - 1 : n - 2);
+  const f = q - i;
+  const k = f * f * (3 - 2 * f);
+  const a = poses[i], b = poses[(i + 1) % n], out = [];
+  for (let j = 0; j < a.length; j++) out.push(a[j] + (b[j] - a[j]) * k);
+  return out;
+}
+
+// Ejercicio → patrón de animación
+const PATTERN_OF = {
+  // Chest & Back
+  'Standard Push-Ups': 'pushup', 'Wide Front Pull-Ups': 'pullup_wide', 'Military Push-Ups': 'pushup_narrow',
+  'Reverse Grip Chin-Ups': 'chinup', 'Wide Fly Push-Ups': 'pushup_wide',
+  'Closed Grip Overhand Pull-Ups': 'pullup_closed', 'Decline Push-Ups': 'pushup_decline',
+  'Heavy Pants': 'row_bent', 'Diamond Push-Ups': 'pushup_diamond', 'Lawnmowers': 'row_one',
+  'Dive-Bomber Push-Ups': 'dive_bomber', 'Back Flys': 'fly_bent',
+  // Shoulders & Arms
+  'Alternating Shoulder Presses': 'press_alt', 'In & Out Bicep Curls': 'curl_inout',
+  'Two-Arm Triceps Kickbacks': 'tri_kick', 'Deep Swimmer\u2019s Presses': 'swimmers_press',
+  'Full Supination Concentration Curls': 'curl', 'Chair Dips': 'dip', 'Upright Rows': 'upright_row',
+  'Static Arm Curls': 'curl_static', 'Flip-Grip Twist Triceps Kickbacks': 'tri_kick',
+  'Seated Two-Angle Shoulder Flys': 'seated_fly', 'Crouching Cohen Curls': 'curl_squat',
+  'Lying-Down Triceps Extensions': 'tri_lying', 'In & Out Straight-Arm Shoulder Flys': 'lateral_raise',
+  'Congdon Curls': 'curl', 'Side Tri-Rises': 'side_tri',
+  // Legs & Back
+  'Balanced Lunges': 'balanced_lunge', 'Calf-Raise Squats': 'squat_calf', 'Super Skaters': 'super_skater',
+  'Wall Squats': 'wall_sit', 'Step Back Lunge': 'lunge_rev', 'Alternating Side Lunge': 'lunge_side',
+  'Closed Grip Overhead Pull-Ups': 'pullup_closed', 'Single-Leg Wall Squat': 'wall_sit_single',
+  'Deadlift Squats': 'deadlift_squat', 'Switch Grip Pull-Ups': 'pullup_switch', 'Three-Way Lunge': 'lunge_three',
+  'Sneaky Lunge': 'lunge_sneaky', 'Chair Salutations': 'chair_pose', 'Toe-Roll Iso Lunge': 'toe_lunge',
+  'Groucho Walk': 'groucho', 'Calf Raises': 'calf_raise', '80/20 Siebers-Speed Squats': 'speed_squat',
+  // Core Synergistics
+  'Stacked Foot / Staggered Hands Push-Ups': 'pushup', 'Banana Rolls': 'banana_roll',
+  'Leaning Crescent Lunges': 'lunge', 'Squat Runs': 'squat_run', 'Sphinx Push-Ups': 'sphinx',
+  'Bow to Boat': 'bow_boat', 'Low Lateral Skaters': 'skater', 'Lunge & Reach': 'lunge_reach',
+  'Prison Cell Push-Ups': 'prison_pushup', 'Side Hip Raise': 'side_plank', 'Squat X-Press': 'squat_press',
+  'Plank to Chaturanga Run': 'mountain_climber', 'Walking Push-Ups': 'pushup', 'Superman Banana': 'superman_banana',
+  'Lunge Kickback Curl Press': 'lunge_kcp', 'Towel Hoppers': 'jump', 'Reach High & Under Push-Ups': 'reach_under',
+  'Steam Engine': 'steam_engine', 'Dreya Rolls': 'dreya_roll', 'Plank to Chaturanga Iso': 'plank',
+  'Halfback': 'halfback', 'Table Dip Leg Raises': 'dip_leg_raise',
+  // Chest, Shoulders & Triceps
+  'Slow-Motion 3-in-1 Push-Ups': 'pushup', 'In & Out Shoulder Flys': 'lateral_raise', 'Bench Dips': 'dip',
+  'Plange Push-Ups': 'pushup_wide', 'Pike Presses': 'pike_press', 'Floor Flys': 'pushup_wide',
+  'Scarecrows': 'scarecrow', 'Overhead Triceps Blasters': 'tri_over', 'Two-Twitch Speed Push-Ups': 'pushup',
+  'Y-Presses': 'y_press', 'Lying Triceps Extensions': 'tri_lying', 'Side-to-Side Push-Ups': 'pushup',
+  'Pour Flys': 'lateral_raise', 'Side-Leaning Triceps Extensions': 'tri_side', 'One-Arm Push-Ups': 'one_arm_pushup',
+  'Weighted Circles': 'circles', 'Throw the Bomb': 'throw_bomb', 'Clap / Plyo Push-Ups': 'plyo_pushup',
+  'Slow-Mo Throws': 'throw_bomb', 'Front-to-Back Triceps Extensions': 'tri_over',
+  'One-Arm Balance Push-Ups': 'balance_pushup', 'Fly-Row-Press': 'fly_row_press',
+  'Dumbbell Cross-Body Blows': 'punch',
+  // Back & Biceps
+  'Twenty-Ones': 'curl', 'One-Arm Cross-Body Curls': 'curl_cross', 'Elbows-Out Lawnmowers': 'row_one',
+  'Standing Bicep Curls': 'curl', 'One-Arm Concentration Curls': 'curl_one', 'Corn Cob Pull-Ups': 'pullup_corncob',
+  'Reverse Grip Bent-Over Rows': 'row_bent', 'Open Arm Curls': 'curl_open', 'Towel Pull-Ups': 'pullup_closed',
+  'Congdon Locomotives': 'row_alt', 'One-Arm Corkscrew Curls': 'curl_cross', 'Chin-Ups': 'chinup',
+  'Seated Bent-Over Reverse Flys': 'seated_reverse_fly', 'Curl-Up / Hammer Downs': 'curl_hammer', 'Hammer Curls': 'curl_hammer',
+  'Max-Rep Pull-Ups': 'pullup_wide', 'Supermans': 'superman', 'In-Out Hammer Curls': 'curl_hammer',
+  'Strip-Set Curls': 'curl',
+  // Ab Ripper X
+  'In & Out': 'in_out', 'Bicycle': 'bicycle', 'Crunchy Frog': 'crunch', 'Wide Leg Sit-Ups': 'situp',
+  'Fifer Scissors': 'scissors', 'Hip Rock \u2018N Roll': 'hip_roll', 'Pulse-Ups (Heels to Heaven)': 'hip_rock',
+  'V-Up Roll-Up': 'vup_roll', 'Oblique V-Ups': 'oblique_vup', 'Leg Climbs': 'leg_climb', 'Mason Twist': 'twist',
+};
+
+// Matices de técnica por ejercicio cuando comparten patrón
+const CUES = {
+  'Wide Fly Push-Ups': 'Manos y pies bien abiertos: baja hasta que el pecho quede entre las manos.',
+  'Military Push-Ups': 'Manos juntas bajo el pecho y codos pegados al cuerpo durante todo el recorrido.',
+  'Plange Push-Ups': 'Manos giradas hacia fuera con los dedos abiertos: baja con los codos hacia los lados.',
+  'Stacked Foot / Staggered Hands Push-Ups': 'Un pie sobre el otro y una mano adelantada y otra atrasada: cambia cada 5 repeticiones.',
+  'Slow-Motion 3-in-1 Push-Ups': 'Flexión lenta en 3 posiciones: manos anchas, estándar y estrechas.',
+  'Two-Twitch Speed Push-Ups': 'Flexiones rápidas: 4 cortas y 3 lentas, sin perder la línea del cuerpo.',
+  'Walking Push-Ups': 'En plancha, "camina" una mano y un pie a la vez hacia un lado y vuelve, sin mover la cadera.',
+  'Side-to-Side Push-Ups': 'Flexión desplazándote de lado a lado: salta con manos y pies a un lado y haz la flexión.',
+  'Floor Flys': 'En plancha, con una mano deslizándose (o apoyada en una toalla): ábrela hacia el lado como una apertura y vuelve.',
+  'One-Arm Balance Push-Ups': 'Haz una flexión con ambas manos y gira a una plancha lateral, extendiendo el brazo libre hacia el techo; alterna lados.',
+  'Plank to Chaturanga Run': 'En plancha, corre las rodillas al pecho 10 s y baja a chaturanga otros 10 s; alterna.',
+  'Seated Two-Angle Shoulder Flys': 'Sentado: sube los brazos a los lados y luego a 45º hacia delante, dos ángulos por repetición.',
+  'In & Out Straight-Arm Shoulder Flys': 'Brazos estirados: elévalos a los lados y ciérralos al frente, alternando "out" e "in".',
+  'Pour Flys': 'Eleva los brazos a los lados girando las mancuernas como si vertieras agua.',
+  'Leaning Crescent Lunges': 'Zancada a 45º con mancuernas ligeras: al bajar lleva los codos atrás y al subir prensa arriba.',
+  'Low Lateral Skaters': 'Zancada lateral muy baja, desplazándote de lado a lado y levantando la pierna libre.',
+  'Congdon Curls': 'Sube en curl con las palmas hacia arriba y baja con agarre neutro (martillo), sin balancear el torso.',
+  'Congdon Locomotives': 'Torso inclinado y espalda neutra: alterna los remos, llevando un codo atrás mientras el otro brazo baja.',
+  'Twenty-Ones': '7 repeticiones de medio recorrido abajo + 7 arriba + 7 completas.',
+  'Elbows-Out Lawnmowers': 'Remo a una mano con el codo hacia fuera, lejos del costado.',
+  'Flip-Grip Twist Triceps Kickbacks': 'Patada de tríceps girando la muñeca al final del recorrido (agarre prono → supino).',
+  'Side-Leaning Triceps Extensions': 'Inclinado de lado, extiende el brazo por encima de la cabeza controlando el tríceps.',
+  'Front-to-Back Triceps Extensions': 'Extensión de tríceps por encima de la cabeza llevando las mancuernas adelante y atrás.',
+  'Slow-Mo Throws': 'Extensión de tríceps a una mano muy lenta, como lanzando una bomba a cámara lenta.',
+  'One-Arm Push-Ups': 'Flexión a una mano con los pies abiertos; baja controlando el giro del torso.',
+  'Towel Pull-Ups': 'Dominada agarrando una toalla colgada de la barra: agarre estrecho y sin balanceo.',
+  'Max-Rep Pull-Ups': 'Dominadas a máximas repeticiones, con agarre ancho; descansa cuando lo necesites.',
+  'One-Arm Corkscrew Curls': 'Curl a una mano cruzando hacia el hombro contrario y girando la muñeca (sacacorchos).',
+  'Seated Bent-Over Reverse Flys': 'Sentado con el torso inclinado al frente: abre los brazos a los lados apretando la espalda alta.',
+  'In-Out Hammer Curls': 'Curls martillo: sube con las mancuernas juntas y bájalas separándolas hacia fuera.',
+  'Strip-Set Curls': 'Curls en serie descendente: cuando no puedas más, baja de peso y sigue sin descansar.',
+  'Curl-Up / Hammer Downs': 'Sube en curl normal y baja en martillo (o en 3 tiempos) controlando el negativo.',
+  'Pulse-Ups (Heels to Heaven)': 'Piernas estiradas al techo: eleva la cadera en pulsos cortos sin tocar el suelo con los pies.',
+  'V-Up Roll-Up': 'Sube a V llevando manos a pies y rueda atrás controlando el movimiento.',
+  'Crunchy Frog': 'Sentado en equilibrio, sin apoyar los pies: recoge las rodillas y abrázalas; extiende las piernas mientras abres los brazos.',
+  'Chair Dips': 'Fondos en silla: baja hasta 90º de codo y empuja estirando los brazos del todo.',
+};
+
+// Calendario: 7 días de aeróbico de preparación (semana 0, desde el 4 de enero)
+// + P90X Classic: 90 días en 13 semanas (3 fases + semanas de recuperación).
+const PREP_DAYS = 7;
+const PREP = Array(PREP_DAYS).fill('aerobic');
+const P1  = ['cb', 'plyo', 'sa', 'yoga', 'lb', 'kenpo', 'x'];
+const P2  = ['cst', 'plyo', 'bb', 'yoga', 'lb', 'kenpo', 'x'];
+const REC = ['yoga', 'core', 'kenpo', 'x', 'core', 'yoga', 'rest'];
+const withLast = (week, last) => { const w = week.slice(); w[6] = last; return w; };
+
+const SCHEDULE = [
+  ...PREP,                                                                           // semana 0: aeróbico
+  ...P1, ...withLast(P1, 'rest'), ...P1, ...REC,                                     // días 1-28
+  ...P2, ...withLast(P2, 'rest'), ...P2, ...REC,                                     // días 29-56
+  ...['cb', 'plyo', 'bb', 'yoga', 'lb', 'kenpo', 'x'],                                // días 57-63
+  ...withLast(['cst', 'plyo', 'bb', 'yoga', 'lb', 'kenpo', 'x'], 'rest'),             // días 64-70
+  ...['cb', 'plyo', 'sa', 'yoga', 'lb', 'kenpo', 'x'],                                // días 71-77
+  ...REC,                                                                            // días 78-84
+  ...['cb', 'plyo', 'bb', 'yoga', 'lb', 'kenpo'],                                     // días 85-90
+];
+const TOTAL_DAYS = SCHEDULE.length;
+
+const DOW_LETTER = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+const DAY_MS = 86400000;
+
+// El 4 de enero más próximo (el de este año si el programa aún no ha terminado).
+function startDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const start = new Date(year, 0, 4);
+  if (now.getTime() > start.getTime() + (TOTAL_DAYS - 1) * DAY_MS) {
+    return new Date(year + 1, 0, 4);
+  }
+  return start;
+}
+const START = startDate();
+const dateFor = (i) => new Date(START.getFullYear(), START.getMonth(), START.getDate() + i);
+const todayIndex = (() => {
+  const now = new Date();
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((t0 - START) / DAY_MS);
+  return diff >= 0 && diff < TOTAL_DAYS ? diff : -1;
+})();
+
+// =====================================================================
+// Almacenamiento: Supabase (fuente de verdad compartida) + localStorage
+// (caché local para seguir viendo los datos si no hay conexión).
+// =====================================================================
+// ⚠️ Pon aquí los datos de tu proyecto.
+//    Supabase Dashboard → Settings → API Keys (o el diálogo "Connect").
+//    Usa la "Publishable key" (sb_publishable_...), la sucesora de la anon key.
+const SUPABASE_URL = 'https://xjvfrwovrgorzetqrhfs.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cK-KdkHZJWGj9BQCz3NENQ_gwDyo51I';
+const SUPABASE_ENABLED = SUPABASE_URL.startsWith('https://') &&
+  SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_');
+
+let state = {};
+let logs = {};
+
+function loadLocal(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+}
+function saveLocal(key, data) {
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+}
+
+async function sb(path, options = {}) {
+  if (!SUPABASE_ENABLED) throw new Error('Supabase no configurado');
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method: options.method || 'GET',
+    headers: {
+      // La publishable key va SOLO en el header `apikey` (no es un JWT,
+      // así que no puede ir en `Authorization: Bearer`).
+      'apikey': SUPABASE_PUBLISHABLE_KEY,
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {}),
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Supabase ${res.status}: ${text}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const PREFER_UPSERT = { Prefer: 'resolution=merge-duplicates,return=minimal' };
+const PREFER_MIN = { Prefer: 'return=minimal' };
+
+async function loadStateRemote() {
+  const rows = await sb('completed_days?select=who,day');
+  const s = {};
+  for (const r of rows) { (s[r.who] || (s[r.who] = {}))[r.day] = 1; }
+  return s;
+}
+async function loadLogsRemote() {
+  const rows = await sb('exercise_logs?select=who,day,exercise_id,reps,weight');
+  const l = {};
+  for (const r of rows) {
+    (l[r.who] || (l[r.who] = {}))[r.day] || (l[r.who][r.day] = {});
+    l[r.who][r.day][r.exercise_id] = { r: r.reps ?? '', w: r.weight ?? '' };
+  }
+  return l;
+}
+
+async function writeDone(who, day, value) {
+  if (value) {
+    await sb('completed_days', { method: 'POST', headers: PREFER_UPSERT, body: { who, day } });
+  } else {
+    await sb(`completed_days?who=eq.${encodeURIComponent(who)}&day=eq.${day}`, { method: 'DELETE', headers: PREFER_MIN });
+  }
+}
+
+async function writeLog(who, day, id, rec) {
+  if (!rec) {
+    await sb(`exercise_logs?who=eq.${encodeURIComponent(who)}&day=eq.${day}&exercise_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: PREFER_MIN });
+  } else {
+    await sb('exercise_logs', {
+      method: 'POST',
+      headers: PREFER_UPSERT,
+      body: { who, day, exercise_id: id, reps: rec.r ?? null, weight: rec.w ?? null },
+    });
+  }
+}
+
+async function clearAllRemote() {
+  await sb('completed_days', { method: 'DELETE', headers: PREFER_MIN });
+  await sb('exercise_logs', { method: 'DELETE', headers: PREFER_MIN });
+}
+
+// --- Estado de sincronización (indicador del header) ---
+const syncEl = document.getElementById('sync');
+function setSyncStatus(s) {
+  if (!syncEl) return;
+  const map = {
+    loading:      { txt: 'Cargando…',                cls: 'sync-loading' },
+    saving:       { txt: 'Guardando…',               cls: 'sync-saving' },
+    ok:           { txt: 'Sincronizado',             cls: 'sync-ok' },
+    error:        { txt: 'Error al guardar',         cls: 'sync-error' },
+    offline:      { txt: 'Sin conexión (local)',     cls: 'sync-error' },
+    unconfigured: { txt: 'Supabase sin configurar',  cls: 'sync-error' },
+  };
+  const m = map[s] || map.ok;
+  syncEl.textContent = m.txt;
+  syncEl.className = `sync ${m.cls}`;
+}
+
+// --- Días completados ---
+function isDone(who, day) {
+  return !!(state[who] && state[who][day]);
+}
+function setDone(who, day, value) {
+  if (!state[who]) state[who] = {};
+  if (value) state[who][day] = 1; else delete state[who][day];
+  saveLocal(STORAGE_KEY, state);
+  if (SUPABASE_ENABLED) {
+    setSyncStatus('saving');
+    writeDone(who, day, value)
+      .then(() => setSyncStatus('ok'))
+      .catch(() => setSyncStatus('error'));
+  }
+}
+function doneCount(who) {
+  const rec = state[who] || {};
+  let n = 0;
+  for (let i = 0; i < TOTAL_DAYS; i++) if (rec[i]) n++;
+  return n;
+}
+
+// Registro de reps y peso: logs[quien][dia][idEjercicio] = { r: '12', w: '10' }
+function getLog(who, day, id) {
+  return (logs[who] && logs[who][day] && logs[who][day][id]) || {};
+}
+function setLogField(who, day, id, field, value) {
+  logs[who] = logs[who] || {};
+  logs[who][day] = logs[who][day] || {};
+  const rec = logs[who][day][id] || (logs[who][day][id] = {});
+  if (value === '') delete rec[field]; else rec[field] = value;
+  const hasRec = Object.keys(rec).length > 0;
+  if (!hasRec) delete logs[who][day][id];
+  if (!Object.keys(logs[who][day]).length) delete logs[who][day];
+  saveLocal(LOG_KEY, logs);
+  if (SUPABASE_ENABLED) {
+    setSyncStatus('saving');
+    writeLog(who, day, id, hasRec ? rec : null)
+      .then(() => setSyncStatus('ok'))
+      .catch(() => setSyncStatus('error'));
+  }
+}
+
+// --- Render ---
+const grid = document.getElementById('grid');
+const scroller = document.getElementById('scroller');
+
+function render() {
+  grid.innerHTML = '';
+
+  // Cabecera: meses + días
+  const thead = document.createElement('thead');
+
+  const monthsRow = document.createElement('tr');
+  monthsRow.className = 'months';
+  const corner = document.createElement('th');
+  corner.className = 'corner';
+  corner.rowSpan = 2;
+  corner.textContent = 'Participante';
+  monthsRow.appendChild(corner);
+
+  // Agrupar días por mes
+  let groupStart = 0;
+  for (let i = 1; i <= TOTAL_DAYS; i++) {
+    const cur = dateFor(i - 1);
+    const prev = dateFor(groupStart);
+    const same = i < TOTAL_DAYS &&
+      cur.getMonth() === prev.getMonth() && cur.getFullYear() === prev.getFullYear();
+    if (same) continue;
+    const th = document.createElement('th');
+    th.colSpan = i - groupStart;
+    const label = prev.toLocaleDateString('es-ES', { month: 'long' });
+    th.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+    monthsRow.appendChild(th);
+    groupStart = i;
+  }
+  thead.appendChild(monthsRow);
+
+  const daysRow = document.createElement('tr');
+  daysRow.className = 'days';
+  for (let i = 0; i < TOTAL_DAYS; i++) {
+    const d = dateFor(i);
+    const th = document.createElement('th');
+    th.className = `t-${SCHEDULE[i]}${i === todayIndex ? ' today' : ''}`;
+    th.title = WORKOUTS[SCHEDULE[i]].name;
+    th.innerHTML = `<span class="dnum">${d.getDate()}</span><span class="dow">${DOW_LETTER[d.getDay()]}</span>`;
+    daysRow.appendChild(th);
+  }
+  thead.appendChild(daysRow);
+  grid.appendChild(thead);
+
+  // Cuerpo: participantes en orden alfabético
+  const tbody = document.createElement('tbody');
+  const people = PARTICIPANTS.slice().sort((a, b) => a.localeCompare(b, 'es'));
+  for (const who of people) {
+    const tr = document.createElement('tr');
+
+    const th = document.createElement('th');
+    const ava = AVATARS[who]
+      ? `<img class="ava" src="${AVATARS[who]}" alt="" width="32" height="32">`
+      : '';
+    th.innerHTML = `<span class="who">${ava}<span class="name">${escapeHtml(who)}</span><span class="count" data-count="${escapeHtml(who)}">${doneCount(who)}/${TOTAL_DAYS}</span></span>`;
+    tr.appendChild(th);
+
+    for (let i = 0; i < TOTAL_DAYS; i++) {
+      const td = document.createElement('td');
+      td.className = `cell t-${SCHEDULE[i]}`;
+      td.dataset.who = who;
+      td.dataset.day = i;
+      if (i === todayIndex) td.classList.add('today');
+      if (isDone(who, i)) td.classList.add('done');
+      td.addEventListener('click', (e) => { e.stopPropagation(); onCellClick(td); });
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  grid.appendChild(tbody);
+
+  renderLegend();
+
+  document.getElementById('meta').textContent =
+    `${TOTAL_DAYS} días · del ${START.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} al ${dateFor(TOTAL_DAYS - 1).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} · ${PREP_DAYS} de aeróbico + 90 de P90X`;
+}
+
+function renderLegend() {
+  const box = document.getElementById('legend');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const [key, w] of Object.entries(WORKOUTS)) {
+    const item = document.createElement('span');
+    item.className = 'lg';
+    const chip = document.createElement('i');
+    chip.className = `chip t-${key}`;
+    item.append(chip, document.createTextNode(w.name));
+    box.appendChild(item);
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// --- Popover ---
+const pop = document.getElementById('popover');
+const popDay = document.getElementById('popDay');
+const popDate = document.getElementById('popDate');
+const popWho = document.getElementById('popWho');
+const popTitle = document.getElementById('popTitle');
+const popAb = document.getElementById('popAb');
+const popDesc = document.getElementById('popDesc');
+const popVideo = document.getElementById('popVideo');
+const popDot = document.getElementById('popDot');
+const popList = document.getElementById('popList');
+const exRows = document.getElementById('exRows');
+const popDone = document.getElementById('popDone');
+let openCell = null;
+
+function onCellClick(td) {
+  if (openCell === td) { closePopover(); return; }
+  openCell = td;
+  const who = td.dataset.who;
+  const day = Number(td.dataset.day);
+  const key = SCHEDULE[day];
+  const d = dateFor(day);
+  const w = WORKOUTS[key];
+  const items = EXERCISES[key];
+
+  popDay.textContent = day < PREP_DAYS
+    ? `Preparación · día ${day + 1}`
+    : `Día ${day - PREP_DAYS + 1}`;
+  popDate.textContent = d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  popWho.textContent = who;
+  popDot.className = `pop-dot t-${key}`;
+  popTitle.textContent = w.name;
+  popAb.hidden = !w.ab;
+  popDesc.textContent = w.desc;
+  // Los días de actividad completa (una sola sesión, no una serie de ejercicios)
+  // incluyen un enlace al vídeo con la actividad entera.
+  if (w.video) {
+    popVideo.hidden = false;
+    popVideo.href = w.video;
+    popVideo.textContent = 'Ver la sesión completa en YouTube ↗';
+  } else {
+    popVideo.hidden = true;
+    popVideo.removeAttribute('href');
+  }
+  popDone.checked = isDone(who, day);
+
+  stopAnims();
+  exRows.innerHTML = '';
+  if (items || w.ab) {
+    if (items) items.forEach((ex, i) => exRows.appendChild(exRow(who, day, `${key}:${i}`, i + 1, ex)));
+    if (w.ab) {
+      const title = document.createElement('div');
+      title.className = 'ex-title';
+      title.textContent = 'Ab Ripper X';
+      exRows.appendChild(title);
+      EXERCISES.ab.forEach((ex, i) => exRows.appendChild(exRow(who, day, `ab:${i}`, i + 1, ex)));
+    }
+    popList.hidden = false;
+    popList.scrollTop = 0;
+  } else {
+    popList.hidden = true;
+  }
+
+  pop.classList.add('show');
+  positionPopover(td);
+}
+
+// Fila de ejercicio: número, nombre, campos de reps/peso y flecha de animación.
+function exRow(who, day, id, n, [name, type, hint]) {
+  const saved = getLog(who, day, id);
+  const row = document.createElement('div');
+  row.className = 'ex';
+
+  const num = document.createElement('span');
+  num.className = 'ex-n';
+  num.textContent = n;
+
+  const label = document.createElement('span');
+  label.className = 'ex-name';
+  label.textContent = name;
+  label.title = name;
+
+  const repsPlaceholder = hint || (type === 'rl' ? 'R/L' : type === 'sec' ? 'seg' : 'reps');
+  row.append(num, label, inputField(who, day, id, 'r', repsPlaceholder, saved.r));
+
+  if (type === 'rw') row.appendChild(inputField(who, day, id, 'w', 'kg', saved.w));
+  else row.appendChild(document.createElement('span')); // hueco para alinear con la columna de peso
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'ex-toggle';
+  toggle.textContent = '▸';
+  toggle.title = 'Ver animación';
+  toggle.setAttribute('aria-label', `Ver animación de ${name}`);
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.addEventListener('click', (e) => { e.stopPropagation(); toggleDemo(row, toggle, name); });
+  row.appendChild(toggle);
+
+  return row;
+}
+
+function inputField(who, day, id, field, placeholder, value) {
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.inputMode = field === 'w' ? 'decimal' : 'numeric';
+  inp.placeholder = placeholder;
+  inp.value = value || '';
+  inp.setAttribute('aria-label', `${field === 'w' ? 'Peso' : 'Reps'} ${placeholder}`);
+  inp.addEventListener('input', () => setLogField(who, day, id, field, inp.value.trim()));
+  return inp;
+}
+
+// --- Animaciones de ejercicio ---
+const NS = 'http://www.w3.org/2000/svg';
+const activeAnims = new Set();
+const demoByRow = new Map();
+let rafId = null;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let lastFrame = null;
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function svgLine(color, width, opacity) {
+  return svgEl('line', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', opacity });
+}
+
+function setSeg(el, a, b) {
+  el.setAttribute('x1', a[0].toFixed(1));
+  el.setAttribute('y1', a[1].toFixed(1));
+  el.setAttribute('x2', b[0].toFixed(1));
+  el.setAttribute('y2', b[1].toFixed(1));
+}
+
+// Lienzo común: suelo y props (barra, banco, pared, caja, asiento)
+function baseSvg(pat) {
+  const svg = svgEl('svg', { viewBox: '0 0 180 130', preserveAspectRatio: 'xMidYMid meet', role: 'img' });
+  if (!pat.hideGround) svg.appendChild(svgEl('line', { x1: 8, y1: FIG.ground, x2: 172, y2: FIG.ground, stroke: '#3a4457', 'stroke-width': 1.5 }));
+  if (pat.prop === 'bar') svg.appendChild(svgEl('line', { x1: 44, y1: 18, x2: 136, y2: 18, stroke: '#6b7280', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+  if (pat.prop === 'bench') svg.appendChild(svgEl('rect', { x: 120, y: 83, width: 50, height: 33, fill: '#2b3446', stroke: '#3a4457' }));
+  if (pat.prop === 'lungeBox') svg.appendChild(svgEl('rect', { x: 120, y: 96, width: 35, height: 20, fill: '#2b3446', stroke: '#3a4457' }));
+  if (pat.prop === 'wall') svg.appendChild(svgEl('line', { x1: 96, y1: 20, x2: 96, y2: 116, stroke: '#3a4457', 'stroke-width': 3 }));
+  if (pat.prop === 'box') svg.appendChild(svgEl('rect', { x: 128, y: 96, width: 40, height: 20, fill: '#2b3446', stroke: '#3a4457' }));
+  if (pat.prop === 'seat') svg.appendChild(svgEl('rect', { x: pat.seatX || 74, y: 104, width: 44, height: 12, fill: '#2b3446', stroke: '#3a4457' }));
+  return svg;
+}
+
+// Vista lateral
+function sideSvg(pat) {
+  const svg = baseSvg(pat);
+  const refs = {
+    ghostArmU: svgLine('#9ec1ff', 4, 0.35), ghostArmL: svgLine('#9ec1ff', 4, 0.35),
+    ghostLegU: svgLine('#9ec1ff', 4, 0.35), ghostLegL: svgLine('#9ec1ff', 4, 0.35),
+    torso: svgLine('#9ec1ff', 5, 1),
+    armU: svgLine('#9ec1ff', 4, 1), armL: svgLine('#9ec1ff', 4, 1),
+    legU: svgLine('#9ec1ff', 4.5, 1), legL: svgLine('#9ec1ff', 4.5, 1),
+    head: svgEl('circle', { r: FIG.head, fill: '#9ec1ff' }),
+  };
+  [refs.ghostArmU, refs.ghostArmL, refs.ghostLegU, refs.ghostLegL, refs.torso,
+   refs.armU, refs.armL, refs.legU, refs.legL].forEach(el => svg.appendChild(el));
+  svg.appendChild(refs.head);
+  if (pat.foot) { refs.toe = svgLine('#9ec1ff', 4.5, 1); svg.appendChild(refs.toe); }
+  if (pat.weight) {
+    refs.weight = svgEl('circle', { r: 3, fill: '#fbbf24' });
+    refs.weightFar = svgEl('circle', { r: 3, fill: '#fbbf24', opacity: .4 });
+    svg.append(refs.weightFar, refs.weight);
+  }
+  return { svg, refs };
+}
+
+// Vista frontal (misma figura vista de frente; en tumbado equivale a vista superior)
+function frontSvg(pat) {
+  const svg = baseSvg({ ...pat, hideGround: pat.frontStatic });
+  const refs = {
+    torso: svgLine('#9ec1ff', 6, 1), shLine: svgLine('#9ec1ff', 6, 1), hipLine: svgLine('#9ec1ff', 6, 1),
+    armLU: svgLine('#9ec1ff', 4, 1), armLL: svgLine('#9ec1ff', 4, 1),
+    armRU: svgLine('#9ec1ff', 4, 1), armRL: svgLine('#9ec1ff', 4, 1),
+    legLU: svgLine('#9ec1ff', 4.5, 1), legLL: svgLine('#9ec1ff', 4.5, 1),
+    legRU: svgLine('#9ec1ff', 4.5, 1), legRL: svgLine('#9ec1ff', 4.5, 1),
+    head: svgEl('circle', { r: FIG.head, fill: '#9ec1ff' }),
+  };
+  [refs.torso, refs.shLine, refs.hipLine, refs.armLU, refs.armLL, refs.armRU, refs.armRL,
+   refs.legLU, refs.legLL, refs.legRU, refs.legRL].forEach(el => svg.appendChild(el));
+  svg.appendChild(refs.head);
+  if (pat.weight) {
+    refs.weightL = svgEl('circle', { r: 4, fill: '#fbbf24' });
+    refs.weightR = svgEl('circle', { r: 4, fill: '#fbbf24' });
+    svg.append(refs.weightL, refs.weightR);
+  }
+  return { svg, refs };
+}
+
+function toggleDemo(row, btn, name) {
+  if (demoByRow.has(row)) {
+    for (const a of [...activeAnims]) if (a.row === row) activeAnims.delete(a);
+    demoByRow.get(row).remove();
+    demoByRow.delete(row);
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+    scheduleAnims();
+    return;
+  }
+  const pat = PATTERNS[PATTERN_OF[name]];
+  if (!pat) return;
+
+  const panel = document.createElement('div');
+  panel.className = 'demo';
+
+  const views = document.createElement('div');
+  views.className = 'demo-views';
+  const playback = { phase: 0, speed: 1, paused: reducedMotion.matches };
+  const addView = (kind, label, built) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'demo-view';
+    const cap = document.createElement('span');
+    cap.className = 'demo-cap';
+    cap.textContent = label;
+    wrap.append(built.svg, cap);
+    views.appendChild(wrap);
+    built.svg.setAttribute('aria-label', `${name}: ${label}. Demostración esquemática.`);
+    const anim = { row, panel, kind, pat, refs: built.refs, playback };
+    activeAnims.add(anim);
+    drawAnim(anim);
+  };
+  if (pat.poses && pat.view !== 'front') addView('side', 'Lateral', sideSvg(pat));
+  if (pat.front) addView('front', pat.frontLabel || 'Frontal', frontSvg(pat));
+
+  const cue = document.createElement('p');
+  cue.className = 'demo-cue';
+  cue.textContent = CUES[name] || pat.cue;
+
+  const controls = document.createElement('div');
+  controls.className = 'demo-controls';
+  const pause = document.createElement('button');
+  pause.type = 'button';
+  const updatePause = () => {
+    pause.textContent = playback.paused ? 'Reproducir' : 'Pausar';
+    pause.setAttribute('aria-label', `${playback.paused ? 'Reproducir' : 'Pausar'} ${name}`);
+  };
+  playback.pause = () => { playback.paused = true; updatePause(); };
+  updatePause();
+  pause.addEventListener('click', () => {
+    playback.paused = !playback.paused;
+    updatePause(); scheduleAnims();
+  });
+  const speedLabel = document.createElement('label');
+  speedLabel.textContent = 'Velocidad ';
+  const speed = document.createElement('select');
+  speed.setAttribute('aria-label', `Velocidad de ${name}`);
+  for (const value of [.5,1]) {
+    const option = document.createElement('option');
+    option.value = value; option.textContent = `${value === .5 ? '0,5' : '1'}×`;
+    option.selected = value === 1; speed.appendChild(option);
+  }
+  speed.addEventListener('change', () => { playback.speed = Number(speed.value); });
+  speedLabel.appendChild(speed);
+  controls.append(pause,speedLabel);
+  panel.append(views,controls,cue);
+
+  if (pat.frontCue) {
+    const fc = document.createElement('p');
+    fc.className = 'demo-frontcue';
+    fc.textContent = pat.frontCue;
+    panel.appendChild(fc);
+  }
+
+  const link = document.createElement('a');
+  link.className = 'demo-link';
+  link.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('P90X ' + name);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Buscar demo en YouTube ↗';
+  const note = document.createElement('p');
+  note.className = 'demo-note';
+  note.textContent = 'Esquema orientativo: no muestra todos los giros ni cambios de agarre. Consulta la demostración completa para la técnica.';
+  panel.append(note,link);
+
+  row.after(panel);
+  demoByRow.set(row, panel);
+  btn.classList.add('open');
+  btn.setAttribute('aria-expanded', 'true');
+  if (openCell) positionPopover(openCell);
+  scheduleAnims();
+}
+
+function stopAnims() {
+  activeAnims.clear();
+  demoByRow.clear();
+  if (rafId != null) cancelAnimationFrame(rafId);
+  rafId = null; lastFrame = null;
+}
+function scheduleAnims() {
+  const running = !document.hidden && [...activeAnims].some(a => !a.playback.paused);
+  if (!running) {
+    if (rafId != null) cancelAnimationFrame(rafId);
+    rafId = null; lastFrame = null;
+  } else if (rafId == null) {
+    lastFrame = null;
+    rafId = requestAnimationFrame(tick);
+  }
+}
+function tick(now) {
+  rafId = null;
+  const elapsed = lastFrame == null ? 0 : Math.min(100,now-lastFrame);
+  lastFrame = now;
+  const advanced = new Set();
+  for (const a of activeAnims) {
+    if (!a.row.isConnected) { activeAnims.delete(a); continue; }
+    const clock = a.playback;
+    if (!clock.paused && !advanced.has(clock)) {
+      clock.phase = (clock.phase + elapsed*clock.speed/a.pat.dur) % 1;
+      advanced.add(clock);
+    }
+    drawAnim(a);
+  }
+  if (!document.hidden && [...activeAnims].some(a => !a.playback.paused)) rafId = requestAnimationFrame(tick);
+  else lastFrame = null;
+}
+document.addEventListener('visibilitychange', scheduleAnims);
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) for (const a of activeAnims) a.playback.pause();
+  scheduleAnims();
+});
+function drawAnim(anim) {
+  const pat = anim.pat, t = anim.playback.phase;
+  const front = anim.kind === 'front';
+  const p = !front && pat.sample ? pat.sample(t) : poseAt(front ? pat.front : pat.poses, front && pat.frontStatic ? 0 : t, pat.loop);
+  if (front) drawFront(pat,p,anim.refs);
+  else drawSide(pat,p,anim.refs,t);
+}
+
+function sideRig(pat, p, t = 0) {
+  const hip = p.slice(0,2);
+  const axis = norm2(p[2]-hip[0], p[3]-hip[1]);
+  const sh = [hip[0]+axis[0]*FIG.torso, hip[1]+axis[1]*FIG.torso];
+  const arm = far => pat.armAngles
+    ? angleLimb(sh, [FIG.ua,FIG.fa], pat.armAngles(t,far))
+    : limb(sh, far && pat.otherHand ? pat.otherHand(t,p) : p.slice(4,6), FIG.ua,FIG.fa,pat.arm);
+  const leg = far => pat.legAngles
+    ? angleLimb(hip, [FIG.th,FIG.sh], pat.legAngles(t,far))
+    : limb(hip, far && p.length >= 10 ? p.slice(8,10) : p.slice(6,8), FIG.th,FIG.sh, far ? (pat.leg2 ?? pat.leg) : pat.leg);
+  return { hip, sh, arm: arm(false), farArm: arm(true), leg: leg(false), farLeg: leg(true),
+    head: [sh[0]+axis[0]*FIG.neck, sh[1]+axis[1]*FIG.neck] };
+}
+function setPoint(el, point) {
+  el.setAttribute('cx', point[0].toFixed(2));
+  el.setAttribute('cy', point[1].toFixed(2));
+}
+function drawLimb(upper, lower, points) {
+  setSeg(upper, points[0], points[1]); setSeg(lower, points[1], points[2]);
+}
+function drawSide(pat, p, R, t = 0) {
+  const rig = sideRig(pat,p,t);
+  drawLimb(R.ghostArmU,R.ghostArmL,rig.farArm);
+  drawLimb(R.ghostLegU,R.ghostLegL,rig.farLeg);
+  setSeg(R.torso,rig.hip,rig.sh);
+  drawLimb(R.armU,R.armL,rig.arm);
+  drawLimb(R.legU,R.legL,rig.leg);
+  const foot = rig.leg[2];
+  // Un pie elevado no se alarga mágicamente hasta el suelo.
+  if (R.toe) setSeg(R.toe,foot,[foot[0]-5,foot[1]]);
+  setPoint(R.head,rig.head);
+  if (R.weight) {
+    setPoint(R.weight,rig.arm[2]); setPoint(R.weightFar,rig.farArm[2]);
+    R.weightFar.style.display = pat.singleWeight ? 'none' : '';
+  }
+}
+
+// La flexión real del codo ocurre alrededor del eje z; en una proyección 2D
+// un signo fijo metía el codo hacia dentro con los agarres estrechos. Se
+// elige el quiebre que no cruce la línea media (outward = lado del brazo).
+function limbFront(a, target, mid, outward) {
+  let best = null;
+  for (const sign of [1, -1]) {
+    const pts = limb(a, target, FIG.ua, FIG.fa, sign);
+    const score = outward * (pts[1][0] - mid);
+    if (!best || score > best.score) best = { pts, score };
+  }
+  return best.pts;
+}
+
+// En las dominadas la proyección frontal del codo debe bajar pegada al torso
+// (la flexión real es en eje z); el IK rígido la barría hacia fuera y arriba.
+// pullupFrontElbow(p) devuelve [codoIzq, codoDer] explícitos según la fase de
+// subida: colgado, el brazo superior apunta hacia la barra; al subir, gira
+// alrededor del hombro hasta quedar abajo y atrás, y el antebrazo cierra
+// sobre la barra (se alarga, pero el codo nunca se pierde ni vuela).
+// La flexión real del codo en una dominada ocurre en el eje z (el codo viaja
+// hacia dentro de la pantalla); en la proyección frontal solo debe bajar en
+// vertical, manteniendo su x a la altura del hombro, sin abrirse ni cerrarse.
+// Al pasar por la horizontal el brazo superior se escorza y el codo queda
+// momentáneamente detrás del hombro, tal y como corresponde a la proyección.
+function pullupFrontElbow(p) {
+  const u = Math.min(1, Math.max(0, (46 - p[3]) / 14));
+  const s = u * u * (3 - 2 * u);
+  // Colgado (s=0) con el brazo extendido, el codo va sobre la recta hombro–
+  // mano para que brazo y antebrazo queden alineados; al flexionar (s=1) el
+  // codo gira hasta quedar abajo, en vertical y a la altura del hombro.
+  const arm = (sx, sy, hx, hy) => {
+    const dx = hx - sx, dy = hy - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    return [
+      mix(sx + dx / len * FIG.ua, sx, s),
+      mix(sy + dy / len * FIG.ua, sy + FIG.ua, s),
+    ];
+  };
+  return [
+    arm(p[2] - FIG.shw, p[3], p[4], p[5]),
+    arm(p[2] + FIG.shw, p[3], p[6], p[7]),
+  ];
+}
+
+function drawFront(pat, p, R) {
+  const hip = [p[0], p[1]], sh = [p[2], p[3]];
+  const td = norm2(sh[0] - hip[0], sh[1] - hip[1]);
+  const perp = [-td[1], td[0]];
+  const shL = [sh[0] - perp[0] * FIG.shw, sh[1] - perp[1] * FIG.shw];
+  const shR = [sh[0] + perp[0] * FIG.shw, sh[1] + perp[1] * FIG.shw];
+  const hipL = [hip[0] - perp[0] * FIG.hipw, hip[1] - perp[1] * FIG.hipw];
+  const hipR = [hip[0] + perp[0] * FIG.hipw, hip[1] + perp[1] * FIG.hipw];
+  const handL = [p[4], p[5]], handR = [p[6], p[7]];
+  const footL = [p[8], p[9]], footR = [p[10], p[11]];
+
+  const explicitElbow = pat.frontElbow && pat.frontElbow(p);
+  // Esquemas cenitales de apoyo (flexiones): el brazo está extendido, así que
+  // hombro, codo y mano se dibujan alineados en una recta, sin quiebre del IK.
+  const straight = !explicitElbow && !!pat.frontStraightArms;
+  const midPoint = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const leftArm = explicitElbow ? null
+    : straight ? [midPoint(shL, handL), handL] : limbFront(shL, handL, hip[0], -1);
+  const rightArm = explicitElbow ? null
+    : straight ? [midPoint(shR, handR), handR] : limbFront(shR, handR, hip[0], 1);
+  // En el esquema cenital las piernas se proyectan rectas: no se inventa
+  // una flexión de rodillas para compensar la perspectiva.
+  const projectedLeg = (a,b,sign) => {
+    const length = pat.frontStatic ? Math.hypot(b[0]-a[0],b[1]-a[1])/2 : FIG.th;
+    return limb(a,b,length,length,sign);
+  };
+  const leftLeg = projectedLeg(hipL,footL,1);
+  const rightLeg = projectedLeg(hipR,footR,-1);
+  const elbowL = explicitElbow ? explicitElbow[0] : leftArm[1];
+  const elbowR = explicitElbow ? explicitElbow[1] : rightArm[1];
+  const kneeL = leftLeg[1], kneeR = rightLeg[1];
+  // Solo la rama con IK reubica la mano en el punto alcanzable; en el esquema
+  // cenital de brazo extendido la mano ya está en su posición del pose.
+  if (leftArm && !straight) { handL.splice(0,2,...leftArm[2]); handR.splice(0,2,...rightArm[2]); }
+  footL.splice(0,2,...leftLeg[2]); footR.splice(0,2,...rightLeg[2]);
+
+  setSeg(R.torso, hip, sh);
+  setSeg(R.shLine, shL, shR);
+  setSeg(R.hipLine, hipL, hipR);
+  setSeg(R.armLU, shL, elbowL); setSeg(R.armLL, elbowL, handL);
+  setSeg(R.armRU, shR, elbowR); setSeg(R.armRL, elbowR, handR);
+  setSeg(R.legLU, hipL, kneeL); setSeg(R.legLL, kneeL, footL);
+  setSeg(R.legRU, hipR, kneeR); setSeg(R.legRL, kneeR, footR);
+
+  R.head.setAttribute('cx', (sh[0] + td[0] * FIG.neck).toFixed(1));
+  R.head.setAttribute('cy', (sh[1] + td[1] * FIG.neck).toFixed(1));
+  if (R.weightL) {
+    R.weightL.setAttribute('cx', handL[0].toFixed(1)); R.weightL.setAttribute('cy', handL[1].toFixed(1));
+    R.weightR.setAttribute('cx', handR[0].toFixed(1)); R.weightR.setAttribute('cy', handR[1].toFixed(1));
+  }
+}
+
+function positionPopover(td) {
+  const r = td.getBoundingClientRect();
+  const pw = pop.offsetWidth;
+  const ph = pop.offsetHeight;
+  const margin = 8;
+
+  let left = r.left + r.width / 2 - pw / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - pw - margin));
+
+  let top = r.bottom + 6;
+  if (top + ph > window.innerHeight - margin) {
+    const above = r.top - ph - 6;
+    top = above >= margin ? above : Math.max(margin, window.innerHeight - ph - margin);
+  }
+
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function closePopover() {
+  pop.classList.remove('show');
+  stopAnims();
+  openCell = null;
+}
+
+popDone.addEventListener('change', () => {
+  if (!openCell) return;
+  const who = openCell.dataset.who;
+  const day = Number(openCell.dataset.day);
+  setDone(who, day, popDone.checked);
+  openCell.classList.toggle('done', popDone.checked);
+  const counter = grid.querySelector(`[data-count="${CSS.escape(who)}"]`);
+  if (counter) counter.textContent = `${doneCount(who)}/${TOTAL_DAYS}`;
+});
+
+document.getElementById('popClose').addEventListener('click', closePopover);
+
+document.addEventListener('click', (e) => {
+  if (!pop.classList.contains('show')) return;
+  if (pop.contains(e.target) || e.target.closest('td.cell')) return;
+  closePopover();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePopover();
+});
+
+window.addEventListener('resize', () => {
+  if (openCell) positionPopover(openCell);
+});
+
+document.getElementById('reset').addEventListener('click', async () => {
+  if (!confirm('¿Borrar todo el progreso de todos los participantes?')) return;
+  state = {};
+  saveLocal(STORAGE_KEY, state);
+  logs = {};
+  saveLocal(LOG_KEY, logs);
+  closePopover();
+  render();
+  scrollToToday();
+  if (SUPABASE_ENABLED) {
+    setSyncStatus('saving');
+    try { await clearAllRemote(); setSyncStatus('ok'); } catch { setSyncStatus('error'); }
+  }
+});
+
+function scrollToToday() {
+  if (todayIndex < 0) return;
+  // Hoy debe quedar como la 4.ª columna de días visible desde la izquierda:
+  // tres días de contexto por delante. Alineamos (hoy−3) con el borde del área
+  // de días, justo después de la columna fija de nombres.
+  const ref = grid.querySelector(`td.cell[data-day="${Math.max(0, todayIndex - 3)}"]`);
+  const nameCol = grid.querySelector('tbody th');
+  if (!ref) return;
+  const edge = nameCol ? nameCol.getBoundingClientRect().width : 0;
+  scroller.scrollLeft += ref.getBoundingClientRect().left - edge;
+}
+
+// Vista ampliada de los avatares al pasar el cursor (delegación de eventos).
+const avaPreview = document.getElementById('avaPreview');
+scroller.addEventListener('mouseover', e => {
+  const img = e.target && e.target.closest ? e.target.closest('img.ava') : null;
+  if (!img) return;
+  avaPreview.src = img.src;
+  avaPreview.classList.add('show');
+  const r = img.getBoundingClientRect();
+  let x = r.right + 10;
+  if (x + 132 > window.innerWidth - 8) x = r.left - 142;
+  const y = Math.max(8, Math.min(r.top + r.height / 2 - 66, window.innerHeight - 140));
+  avaPreview.style.left = `${x}px`;
+  avaPreview.style.top = `${y}px`;
+});
+scroller.addEventListener('mouseout', e => {
+  if (e.target && e.target.closest && e.target.closest('img.ava')) avaPreview.classList.remove('show');
+});
+
+// =====================================================================
+// Control de acceso por contraseña + arranque de la aplicación
+// =====================================================================
+// La contraseña ya NO está en el código: se verifica contra Supabase
+// (tabla `app_config`, clave `auth_password`, guardada como
+// sha256(salt + contraseña) en hexadecimal).
+const AUTH_SALT = 'p90x-8f14e45f';
+const AUTH_COOKIE = 'p90x_auth';
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Devuelve true si la contraseña es correcta; lanza si no se pudo verificar.
+async function checkPassword(input) {
+  const rows = await sb('app_config?key=eq.auth_password&select=value');
+  if (!rows || !rows.length) throw new Error('Contraseña no configurada en Supabase');
+  const hash = await sha256Hex(AUTH_SALT + input);
+  return hash === rows[0].value;
+}
+
+function getCookie(name) {
+  const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function setAuthCookie() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  document.cookie = `${AUTH_COOKIE}=ok; expires=${d.toUTCString()}; path=/; SameSite=Lax`;
+}
+
+const authOverlay = document.getElementById('authOverlay');
+const authForm = document.getElementById('authForm');
+const authInput = document.getElementById('authInput');
+const authError = document.getElementById('authError');
+
+function showAuth() {
+  authOverlay.classList.remove('hidden');
+  authInput.value = '';
+  setTimeout(() => authInput.focus(), 0);
+}
+function hideAuth() {
+  authOverlay.classList.add('hidden');
+}
+function isAuthed() {
+  return getCookie(AUTH_COOKIE) === 'ok';
+}
+
+async function initApp() {
+  setSyncStatus(SUPABASE_ENABLED ? 'loading' : 'unconfigured');
+  if (SUPABASE_ENABLED) {
+    try {
+      const [s, l] = await Promise.all([loadStateRemote(), loadLogsRemote()]);
+      state = s; logs = l;
+      saveLocal(STORAGE_KEY, state);
+      saveLocal(LOG_KEY, logs);
+      setSyncStatus('ok');
+    } catch (e) {
+      console.error(e);
+      state = loadLocal(STORAGE_KEY);
+      logs = loadLocal(LOG_KEY);
+      setSyncStatus('offline');
+    }
+  } else {
+    state = loadLocal(STORAGE_KEY);
+    logs = loadLocal(LOG_KEY);
+  }
+  render();
+  scrollToToday();
+}
+
+authForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const value = authInput.value;
+  authError.hidden = true;
+  try {
+    if (await checkPassword(value)) {
+      setAuthCookie();
+      hideAuth();
+      initApp();
+    } else {
+      authError.textContent = 'Contraseña incorrecta';
+      authError.hidden = false;
+      authInput.value = '';
+      authInput.focus();
+    }
+  } catch (err) {
+    console.error(err);
+    authError.textContent = 'No se pudo verificar la contraseña. ¿Sin conexión?';
+    authError.hidden = false;
+  }
+});
+
+if (isAuthed()) {
+  hideAuth();
+  initApp();
+} else {
+  showAuth();
+}
+</script>
+</body>
+</html>
