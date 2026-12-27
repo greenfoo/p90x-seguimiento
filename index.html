@@ -22,7 +22,7 @@ try {
     --done-text:#d1fae5;
     --surface:#1b2230; --surface-2:#141a25; --surface-3:#121824;
     --popover-bg:#171d29; --input-bg:#0f141d; --input-focus-bg:#101722;
-    --placeholder:#5f6a80; --link:#7dd3fc; --overlay-bg:rgba(6,8,12,.9);
+    --placeholder:#5f6a80; --link:#7dd3fc;
     --day-head-text:#f1f5f9; --today-text:#fde047; --warn:#fbbf24;
     --ok:#4ade80; --err:#fca5a5; --busy:#fbbf24;
   }
@@ -33,7 +33,7 @@ try {
     --done-text:#14532d;
     --surface:#eef1f5; --surface-2:#e7ebf1; --surface-3:#eef1f5;
     --popover-bg:#ffffff; --input-bg:#ffffff; --input-focus-bg:#f0fdf4;
-    --placeholder:#9aa3b2; --link:#0369a1; --overlay-bg:rgba(240,242,246,.92);
+    --placeholder:#9aa3b2; --link:#0369a1;
     --day-head-text:#1f2937; --today-text:#92400e; --warn:#92400e;
     --ok:#16a34a; --err:#dc2626; --busy:#b45309;
   }
@@ -149,8 +149,14 @@ try {
   .sync-error{color:var(--err)}
   .sync-saving,.sync-loading{color:var(--busy)}
 
-  /* Modal de contraseña (bloquea el acceso) */
-  #authOverlay{position:fixed;inset:0;z-index:300;background:var(--overlay-bg);display:flex;align-items:center;justify-content:center}
+  /* Modal de contraseña (bloquea el acceso).
+     Fondo: imagen del escuadrón de la fuerza (assets/auth-bg.jpg) con una
+     capa oscura encima para que el cuadro de contraseña destaque.
+     Si la imagen no existe, se ve el degradado sobre el color de fondo. */
+  #authOverlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
+    background-color:var(--bg);
+    background-image:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.65)),url('assets/auth-bg.jpg');
+    background-size:cover;background-position:center;background-repeat:no-repeat}
   #authOverlay.hidden{display:none}
   .auth-box{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:24px;width:300px;max-width:calc(100vw - 32px);box-shadow:0 12px 34px rgba(0,0,0,.6)}
   .auth-box h2{margin:0 0 6px;font-size:16px}
