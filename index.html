@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP: la app usa scripts/estilos inline, por eso 'unsafe-inline'.
+     connect-src debe incluir el dominio del proyecto de Supabase (REST + Auth);
+     si cambias de proyecto, actualiza también SUPABASE_URL en el JS. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://xjvfrwovrgorzetqrhfs.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>P90X · Seguimiento</title>
 <script>
 // Aplica el tema guardado antes del primer render (evita parpadeo).
@@ -1074,19 +1078,28 @@ function saveLocal(key, data) {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
 }
 
-async function sb(path, options = {}) {
+async function sb(path, options = {}, allowRefresh = true) {
   if (!SUPABASE_ENABLED) throw new Error('Supabase no configurado');
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method: options.method || 'GET',
     headers: {
       // La publishable key va SOLO en el header `apikey` (no es un JWT,
-      // así que no puede ir en `Authorization: Bearer`).
+      // así que no puede ir en `Authorization: Bearer`). El token de sesión
+      // de Supabase Auth, si existe, va en `Authorization`.
       'apikey': SUPABASE_PUBLISHABLE_KEY,
+      ...authHeader(),
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
+  if (res.status === 401 && allowRefresh) {
+    // El token caducó: intentamos renovarlo y reintentar una vez.
+    try {
+      await refreshSession();
+      return sb(path, options, false);
+    } catch { /* sin sesión renovable: seguimos al manejo de error */ }
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Supabase ${res.status}: ${text}`);
@@ -1860,25 +1873,79 @@ scroller.addEventListener('mouseout', e => {
 });
 
 // =====================================================================
-// Control de acceso por contraseña + arranque de la aplicación
+// Control de acceso + arranque de la aplicación
 // =====================================================================
-// La contraseña ya NO está en el código: se verifica contra Supabase
-// (tabla `app_config`, clave `auth_password`, guardada como
-// sha256(salt + contraseña) en hexadecimal).
-const AUTH_SALT = 'p90x-8f14e45f';
+// La contraseña la verifica Supabase Auth en el servidor: la app inicia
+// sesión con un usuario compartido cuya contraseña NUNCA está en el código
+// ni en el repositorio. No hay mecanismo de respaldo: si Auth falla o no
+// está configurado, la entrada se deniega (message de error claro).
+// El cookie `p90x_auth` es solo una conveniencia de UI (evita pedir la
+// contraseña en cada visita); la seguridad real recae en Supabase Auth + RLS.
+const AUTH_EMAIL = 'p90x-seguimiento@p90x.local';
 const AUTH_COOKIE = 'p90x_auth';
+const SESSION_KEY = 'p90x_session';
 
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+// --- Sesión de Supabase Auth ---
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || null; } catch { return null; }
+}
+function saveSession(session) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {}
 }
 
-// Devuelve true si la contraseña es correcta; lanza si no se pudo verificar.
-async function checkPassword(input) {
-  const rows = await sb('app_config?key=eq.auth_password&select=value');
-  if (!rows || !rows.length) throw new Error('Contraseña no configurada en Supabase');
-  const hash = await sha256Hex(AUTH_SALT + input);
-  return hash === rows[0].value;
+function authHeader() {
+  const s = getSession();
+  // Margen de 30 s para no enviar un token a punto de caducar.
+  if (s && s.access_token && s.expires_at > Date.now() + 30000) {
+    return { Authorization: `Bearer ${s.access_token}` };
+  }
+  return {};
+}
+
+async function authRequest(grantType, body) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grantType}`, {
+    method: 'POST',
+    headers: { 'apikey': SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.msg || data.error_description || data.error || `Auth ${res.status}`);
+    err.status = res.status;
+    err.code = data.error_code || data.code || '';
+    throw err;
+  }
+  saveSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Date.now() + (data.expires_in || 3600) * 1000,
+  });
+}
+
+function signInWithPassword(password) {
+  return authRequest('password', { email: AUTH_EMAIL, password });
+}
+
+function refreshSession() {
+  const s = getSession();
+  if (!s || !s.refresh_token) throw new Error('No hay sesión que renovar');
+  return authRequest('refresh_token', { refresh_token: s.refresh_token });
+}
+
+// Garantiza una sesión válida al arrancar con cookie (renueva si caducó).
+async function ensureAuth() {
+  if (!SUPABASE_ENABLED) return; // modo local: sin autenticación real
+  const s = getSession();
+  if (s && s.access_token && s.expires_at > Date.now() + 30000) return;
+  await refreshSession();
+}
+
+// Verifica la contraseña contra Supabase Auth (única vía).
+// Lanza con .status === 400 si las credenciales son incorrectas;
+// el resto de errores (red/servidor) se propagan tal cual.
+async function verifyPassword(input) {
+  if (!SUPABASE_ENABLED) return; // modo local: sin autenticación real
+  await signInWithPassword(input);
 }
 
 function getCookie(name) {
@@ -1888,7 +1955,9 @@ function getCookie(name) {
 function setAuthCookie() {
   const d = new Date();
   d.setFullYear(d.getFullYear() + 1);
-  document.cookie = `${AUTH_COOKIE}=ok; expires=${d.toUTCString()}; path=/; SameSite=Lax`;
+  // Secure solo en HTTPS (en localhost por HTTP el cookie no se guardaría).
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${AUTH_COOKIE}=ok; expires=${d.toUTCString()}; path=/; SameSite=Lax${secure}`;
 }
 
 const authOverlay = document.getElementById('authOverlay');
@@ -1936,26 +2005,29 @@ authForm.addEventListener('submit', async (e) => {
   const value = authInput.value;
   authError.hidden = true;
   try {
-    if (await checkPassword(value)) {
-      setAuthCookie();
-      hideAuth();
-      initApp();
-    } else {
-      authError.textContent = 'Contraseña incorrecta';
-      authError.hidden = false;
-      authInput.value = '';
-      authInput.focus();
-    }
+    await verifyPassword(value);
+    setAuthCookie();
+    hideAuth();
+    initApp();
   } catch (err) {
     console.error(err);
-    authError.textContent = 'No se pudo verificar la contraseña. ¿Sin conexión?';
+    if (err && err.status === 400) {
+      authError.textContent = 'Contraseña incorrecta';
+    } else {
+      authError.textContent = 'No se pudo verificar la contraseña. ¿Sin conexión?';
+    }
     authError.hidden = false;
+    authInput.value = '';
+    authInput.focus();
   }
 });
 
 if (isAuthed()) {
-  hideAuth();
-  initApp();
+  // Cookie presente: renovamos la sesión si hizo falta; si no hay sesión
+  // válida y no se puede renovar, volvemos a pedir la contraseña.
+  ensureAuth()
+    .then(() => { hideAuth(); initApp(); })
+    .catch(() => showAuth());
 } else {
   showAuth();
 }
